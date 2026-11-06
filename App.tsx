@@ -10,7 +10,8 @@ import {
   getDatabase,
   getDemoOrderIds,
   getDemoSellerId,
-  getOrders,
+    getOrders,
+  getOrdersBySeller,
   getSellerSalesSummary,
   getSellerSalesByPeriod,
   getSellerRecentSales,
@@ -18,9 +19,22 @@ import {
   getSellerMonthlySales,
   sendMessage as sendMessageToDatabase,
   getMessagesByOrderForParticipant,
+  createProduct,
+getProductsBySeller,
+updateProduct,
+deactivateProduct,
 } from './src/database/database';
 
 type Product = { id: number; seller: string; name: string; price: number; image: string };
+type SellerProduct = {
+  id: number;
+  titulo: string;
+  descricao: string | null;
+  preco: number;
+  foto_url: string | null;
+  status: string;
+  condominio_id: number;
+};
 type Order = { id:number; seller:string; product:string; price:number; image:string; status:string };
 type Chat = {
   id: number;
@@ -52,8 +66,7 @@ const fallbackProducts: Order[] = [
 
 const money=(v:number)=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 
-type Screen = 'home'|'orders'|'cart'|'profile'|'sellerProfile'|'sellerDashboard'|'chat'|'conversation';
-
+type Screen = 'home'|'orders'|'cart'|'profile'|'sellerProfile'|'sellerDashboard'|'sellerProductForm'|'chat'|'conversation';
 export default function App(){
 
   
@@ -90,28 +103,6 @@ loadProducts();
 }, []);
 
 
- const [screen,setScreen]=useState<Screen>('orders');
- const [search,setSearch]=useState('');
- const [cart,setCart]=useState<Product[]>([]);
-const [orders, setOrders] = useState<Order[]>([]);
- const [message,setMessage]=useState('');
- const [products, setProducts] = useState<Product[]>([]);
- const [recentSales, setRecentSales] = useState<
-  Awaited<ReturnType<typeof getSellerRecentSales>>
->([]);
-const [salesSummary, setSalesSummary] = useState({
-  totalPedidos: 0,
-  faturamentoTotal: 0,
-});
-const [dailyRevenue, setDailyRevenue] = useState(0);
-const [monthlyRevenue, setMonthlyRevenue] = useState(0);
-const [monthlySales, setMonthlySales] = useState<
-  { mes: number; faturamento: number }[]
->([]);
- const filtered = products.filter(p =>
-  p.name.toLowerCase().includes(search.toLowerCase())
-);
-const [selectedChat, setSelectedChat] = useState<any>(null);
 type ChatMessage = {
   id: number;
   pedido_id: number;
@@ -121,9 +112,44 @@ type ChatMessage = {
   data_envio: string;
 };
 
+const [screen, setScreen] = useState<Screen>('orders');
+const [search, setSearch] = useState('');
+const [cart, setCart] = useState<Product[]>([]);
+const [orders, setOrders] = useState<Order[]>([]);
+const [sellerOrders, setSellerOrders] = useState<any[]>([]);
+const [message, setMessage] = useState('');
+const [products, setProducts] = useState<Product[]>([]);
+const [sellerProducts, setSellerProducts] = useState<SellerProduct[]>([]);
+const [productTitle, setProductTitle] = useState('');
+const [productDescription, setProductDescription] = useState('');
+const [productPrice, setProductPrice] = useState('');
+const [productImage, setProductImage] = useState('');
+const [editingProductId, setEditingProductId] = useState<number | null>(null);
+
+const [recentSales, setRecentSales] = useState<
+  Awaited<ReturnType<typeof getSellerRecentSales>>
+>([]);
+
+const [salesSummary, setSalesSummary] = useState({
+  totalPedidos: 0,
+  faturamentoTotal: 0,
+});
+
+const [dailyRevenue, setDailyRevenue] = useState(0);
+const [monthlyRevenue, setMonthlyRevenue] = useState(0);
+
+const [monthlySales, setMonthlySales] = useState<
+  { mes: number; faturamento: number }[]
+>([]);
+
+const [selectedChat, setSelectedChat] = useState<any>(null);
 const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 const [currentUserId, setCurrentUserId] = useState<number | null>(null);
 const [chats, setChats] = useState<Chat[]>([]);
+
+const filtered = products.filter(p =>
+  p.name.toLowerCase().includes(search.toLowerCase())
+);
 
 async function testDatabase() {
   try {
@@ -169,6 +195,7 @@ async function testDatabase() {
     );
   }
 }
+
 async function loadOrders() {
   try {
     const ids = await getDemoOrderIds();
@@ -181,6 +208,119 @@ async function loadOrders() {
   }
 }
 
+async function loadSellerOrders() {
+  try {
+    const vendedorId = await getDemoSellerId();
+    const pedidos = await getOrdersBySeller(vendedorId);
+
+    setSellerOrders(pedidos);
+  } catch (error) {
+    console.error('Erro ao carregar pedidos do vendedor:', error);
+    Alert.alert('Erro', 'Não foi possível carregar os pedidos recebidos.');
+  }
+}
+
+async function loadSellerProducts() {
+  try {
+    const vendedorId = await getDemoSellerId();
+    const data = await getProductsBySeller(vendedorId);
+
+    setSellerProducts(data);
+  } catch (error) {
+    console.error('Erro ao carregar produtos do vendedor:', error);
+    Alert.alert('Erro', 'Não foi possível carregar seus produtos.');
+  }
+}
+
+async function saveSellerProduct() {
+  try {
+    const vendedorId = await getDemoSellerId();
+    const ids = await getDemoOrderIds();
+
+    if (!productTitle.trim()) {
+      Alert.alert('Atenção', 'Informe o nome do produto.');
+      return;
+    }
+
+    const preco = Number(productPrice.replace(',', '.'));
+
+    if (!productPrice.trim() || !Number.isFinite(preco) || preco < 0) {
+      Alert.alert('Atenção', 'Informe um preço válido.');
+      return;
+    }
+
+    if (editingProductId !== null) {
+      await updateProduct({
+        produtoId: editingProductId,
+        vendedorId,
+        titulo: productTitle,
+        descricao: productDescription,
+        preco,
+        fotoUrl: productImage,
+      });
+    } else {
+      await createProduct({
+        vendedorId,
+        condominioId: ids.condominioId,
+        titulo: productTitle,
+        descricao: productDescription,
+        preco,
+        fotoUrl: productImage,
+      });
+    }
+
+    await loadSellerProducts();
+
+setProductTitle('');
+setProductDescription('');
+setProductPrice('');
+setProductImage('');
+setEditingProductId(null);
+
+setScreen('sellerProfile');
+
+Alert.alert('Sucesso', 'Produto salvo com sucesso.');
+  } catch (error) {
+    Alert.alert(
+      'Erro',
+      error instanceof Error ? error.message : 'Não foi possível salvar o produto.'
+    );
+  }
+}
+
+async function handleDeactivateSellerProduct(produtoId: number) {
+  Alert.alert(
+    'Desativar produto',
+    'Tem certeza de que deseja desativar este produto?',
+    [
+      {
+        text: 'Cancelar',
+        style: 'cancel',
+      },
+      {
+        text: 'Desativar',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const vendedorId = await getDemoSellerId();
+
+            await deactivateProduct(produtoId, vendedorId);
+            await loadSellerProducts();
+
+            Alert.alert('Sucesso', 'Produto desativado.');
+          } catch (error) {
+            Alert.alert(
+              'Erro',
+              error instanceof Error
+                ? error.message
+                : 'Não foi possível desativar o produto.'
+            );
+          }
+        },
+      },
+    ]
+  );
+}
 
 async function loadChats() {
   try {
@@ -380,49 +520,44 @@ async function checkout() {
 }
 
 
-async function advance(id: number) {
+  async function advance(id: number) {
   try {
-    const order = orders.find((item) => item.id === id);
+    const order = sellerOrders.find((item) => item.id === id);
 
     if (!order) {
       throw new Error('Pedido não encontrado.');
     }
 
     let nextStatus: string;
-    let databaseStatus: string;
 
-    if (order.status === 'Pedido Pendente') {
-      nextStatus = 'Pedido Aceito';
-      databaseStatus = 'ACEITO';
-    } else if (order.status === 'Pedido Aceito') {
-      nextStatus = 'Em preparo';
-      databaseStatus = 'EM_PREPARO';
-    } else if (order.status === 'Em preparo') {
-      nextStatus = 'A caminho';
-      databaseStatus = 'A_CAMINHO';
+    if (order.status_entrega === 'PENDENTE') {
+      nextStatus = 'ACEITO';
+    } else if (order.status_entrega === 'ACEITO') {
+      nextStatus = 'EM_PREPARO';
+    } else if (order.status_entrega === 'EM_PREPARO') {
+      nextStatus = 'A_CAMINHO';
+    } else if (order.status_entrega === 'A_CAMINHO') {
+      nextStatus = 'FINALIZADO';
     } else {
-      nextStatus = 'Pedido Finalizado';
-      databaseStatus = 'FINALIZADO';
+      throw new Error('Este pedido não pode avançar de status.');
     }
 
     const vendedorId = await getDemoSellerId();
 
-    await updateOrderStatus(id, vendedorId, databaseStatus);
-    await loadOrders();
-    await loadSellerSummary(); 
+    await updateOrderStatus(id, vendedorId, nextStatus);
+    await loadSellerOrders();
+    await loadSellerSummary();
 
-    Alert.alert('Sucesso', `Status atualizado para: ${nextStatus}`);
+    Alert.alert('Sucesso', 'Status atualizado com sucesso!');
   } catch (error) {
-    const message =
+    const errorMessage =
       error instanceof Error
         ? error.message
         : 'Não foi possível atualizar o pedido.';
 
-    Alert.alert('Erro', message);
+    Alert.alert('Erro', errorMessage);
   }
 }
-
-
 
 async function handleSendMessage() {
   if (!message.trim() || !selectedChat) return;
@@ -545,12 +680,6 @@ async function handleSendMessage() {
           </Pressable>
          </View>
         </View>
-
-        {o.status!=='Pedido Finalizado'&&
-         <Pressable style={s.status} onPress={()=>advance(o.id)}>
-          <Text style={s.white}>Avançar status (demonstração)</Text>
-         </Pressable>
-        }
        </View>
       )}
      </ScrollView>
@@ -586,6 +715,7 @@ async function handleSendMessage() {
     }
 
     {screen === 'profile' && (
+    
   <ScrollView contentContainerStyle={s.profile}>
     <Pressable
       style={s.redWide}
@@ -599,37 +729,56 @@ async function handleSendMessage() {
       <Text style={s.profileText}>Bloco A • Apartamento 101</Text>
       <Text style={s.profileText}>caio@email.com</Text>
 
-      <View style={s.profileMenu}>
-       <Pressable style={s.menuCard} onPress={()=>setScreen('sellerProfile')}>
-        <Ionicons name="storefront-outline" size={24} color="#d33"/>
-        <View style={{flex:1}}>
-         <Text style={s.menuTitle}>Perfil de vendedor</Text>
-         <Text style={s.menuSub}>Gerencie sua loja, produtos e informações</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={22} color="#777"/>
-       </Pressable>
+     <View style={s.profileMenu}>
+ <Pressable
+  style={s.menuCard}
+  onPress={() => {
+  setScreen('sellerProfile');
+  loadSellerProducts();
+  loadSellerOrders();
+}}
+>
+  <Ionicons name="storefront-outline" size={24} color="#d33" />
+  <View style={{ flex: 1 }}>
+    <Text style={s.menuTitle}>Perfil de vendedor</Text>
+    <Text style={s.menuSub}>
+      Gerencie sua loja, produtos e informações
+    </Text>
+  </View>
+  <Ionicons name="chevron-forward" size={22} color="#777" />
+</Pressable>
 
-       <Pressable style={s.menuCard} onPress={() => {
-  setScreen('sellerDashboard');
-  loadSellerSummary();
-}}>
-        <Ionicons name="bar-chart-outline" size={24} color="#d33"/>
-        <View style={{flex:1}}>
-         <Text style={s.menuTitle}>Dashboard de vendas</Text>
-         <Text style={s.menuSub}>Acompanhe pedidos, receita e ticket médio</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={22} color="#777"/>
-       </Pressable>
+  <Pressable
+  style={s.menuCard}
+  onPress={() => {
+    setScreen('sellerDashboard');
+    loadSellerSummary();
+  }}
+>
+  <Ionicons name="bar-chart-outline" size={24} color="#d33" />
+  <View style={{ flex: 1 }}>
+    <Text style={s.menuTitle}>Dashboard de vendas</Text>
+    <Text style={s.menuSub}>
+      Acompanhe pedidos, receita e ticket médio
+    </Text>
+  </View>
+  <Ionicons name="chevron-forward" size={22} color="#777" />
+</Pressable>
 
-       <Pressable style={s.menuCard} onPress={()=>setScreen('chat')}>
-        <Ionicons name="chatbubbles-outline" size={24} color="#d33"/>
-        <View style={{flex:1}}>
-         <Text style={s.menuTitle}>Mensagens</Text>
-         <Text style={s.menuSub}>Converse com compradores e vendedores</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={22} color="#777"/>
-       </Pressable>
-      </View>
+  <Pressable
+  style={s.menuCard}
+  onPress={() => setScreen('chat')}
+>
+  <Ionicons name="chatbubbles-outline" size={24} color="#d33" />
+  <View style={{ flex: 1 }}>
+    <Text style={s.menuTitle}>Mensagens</Text>
+    <Text style={s.menuSub}>
+      Converse com compradores e vendedores
+    </Text>
+  </View>
+  <Ionicons name="chevron-forward" size={22} color="#777" />
+</Pressable>
+</View>
       </ScrollView>
 )}
 
@@ -655,27 +804,174 @@ async function handleSendMessage() {
        </Text>
       </View>
 
+      <Text style={s.sectionTitle}>Pedidos recebidos</Text>
+
+{sellerOrders.length === 0 ? (
+  <View style={s.infoCard}>
+    <Text style={s.infoText}>
+      Nenhum pedido recebido até o momento.
+    </Text>
+  </View>
+) : (
+  sellerOrders.map((pedido) => (
+    <View style={s.infoCard} key={pedido.id}>
+      <Text style={s.productName}>
+        Pedido #{pedido.id}
+      </Text>
+
+      <Text style={s.infoText}>
+        Cliente: {pedido.nome_comprador}
+      </Text>
+
+      <Text style={s.infoText}>
+        Unidade: {pedido.bloco_unidade}
+      </Text>
+
+      <Text style={s.infoText}>
+        Produtos: {pedido.produtos}
+      </Text>
+
+     <Text style={s.infoText}>
+  Total: {money(pedido.total)}
+</Text>
+
+<Text style={s.infoText}>
+  Status: {pedido.status_entrega}
+</Text>
+
+{pedido.status_entrega !== 'FINALIZADO' && (
+  <Pressable
+    style={s.redWide}
+    onPress={() => advance(pedido.id)}
+  >
+    <Text style={s.white}>Avançar status do pedido</Text>
+  </Pressable>
+)}
+
+</View>
+))
+)}
       <Text style={s.sectionTitle}>Produtos ativos</Text>
 
-      {products
-       .filter(p=>p.seller==='Padaria da dona Roberta')
-       .map(p=>
-        <View style={s.miniProduct} key={p.id}>
-         <Image source={{uri:p.image}} style={s.miniImg}/>
-         <View style={{flex:1}}>
-          <Text style={s.productName}>{p.name}</Text>
-          <Text style={s.price}>{money(p.price)}</Text>
-         </View>
-         <Ionicons name="chevron-forward" size={20} color="#888"/>
-        </View>
-       )
-      }
+      <Pressable
+  style={s.redWide}
+  onPress={() => {
+    setProductTitle('');
+    setProductDescription('');
+    setProductPrice('');
+    setProductImage('');
+    setEditingProductId(null);
+    setScreen('sellerProductForm');
+  }}
+>
+  <Text style={s.white}>+ Adicionar produto</Text>
+</Pressable>
+
+<Text style={{ color: '#777', fontSize: 13, marginBottom: 12 }}>
+  {sellerProducts.filter(p => p.status === 'ATIVO').length}/15 produtos ativos
+</Text>
+
+    {sellerProducts
+  .filter(p => p.status === 'ATIVO')
+  .map(p => (
+    <View style={s.miniProduct} key={p.id}>
+      <Image
+        source={{ uri: p.foto_url ?? undefined }}
+        style={s.miniImg}
+      />
+
+      <View style={{ flex: 1 }}>
+        <Text style={s.productName}>{p.titulo}</Text>
+        <Text style={s.price}>{money(p.preco)}</Text>
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <Pressable
+          style={s.editButton}
+          onPress={() => {
+            setProductTitle(p.titulo);
+            setProductDescription(p.descricao ?? '');
+            setProductPrice(String(p.preco).replace('.', ','));
+            setProductImage(p.foto_url ?? '');
+            setEditingProductId(p.id);
+            setScreen('sellerProductForm');
+          }}
+        >
+          <Text style={s.editButtonText}>Editar</Text>
+        </Pressable>
+
+        <Pressable
+          style={s.deactivateButton}
+          onPress={() => handleDeactivateSellerProduct(p.id)}
+        >
+          <Text style={s.deactivateButtonText}>Desativar</Text>
+        </Pressable>
+      </View>
+    </View>
+  ))}
 
       <Pressable style={s.redWide} onPress={()=>setScreen('sellerDashboard')}>
        <Text style={s.white}>Abrir dashboard de vendas</Text>
       </Pressable>
      </ScrollView>
     }
+
+    {screen === 'sellerProductForm' && (
+  <ScrollView contentContainerStyle={s.content}>
+    <Back
+      title={editingProductId !== null ? 'Editar produto' : 'Novo produto'}
+      onPress={() => {
+        setScreen('sellerProfile');
+        setProductTitle('');
+        setProductDescription('');
+        setProductPrice('');
+        setProductImage('');
+        setEditingProductId(null);
+      }}
+    />
+
+    <Text style={s.sectionTitle}>Nome do produto</Text>
+    <TextInput
+      style={s.formInput}
+      value={productTitle}
+      onChangeText={setProductTitle}
+      placeholder="Ex.: Bolo de cenoura"
+    />
+
+    <Text style={s.sectionTitle}>Descrição</Text>
+    <TextInput
+      style={[s.formInput, { height: 90, textAlignVertical: 'top' }]}
+      value={productDescription}
+      onChangeText={setProductDescription}
+      placeholder="Descreva seu produto"
+      multiline
+    />
+
+    <Text style={s.sectionTitle}>Preço (R$)</Text>
+    <TextInput
+      style={s.formInput}
+      value={productPrice}
+      onChangeText={setProductPrice}
+      placeholder="Ex.: 25,90"
+      keyboardType="decimal-pad"
+    />
+
+    <Text style={s.sectionTitle}>URL da foto</Text>
+    <TextInput
+      style={s.formInput}
+      value={productImage}
+      onChangeText={setProductImage}
+      placeholder="https://..."
+      autoCapitalize="none"
+    />
+
+    <Pressable style={s.redWide} onPress={saveSellerProduct}>
+      <Text style={s.white}>
+        {editingProductId !== null ? 'Salvar alterações' : 'Cadastrar produto'}
+      </Text>
+    </Pressable>
+  </ScrollView>
+)}
 
     {screen==='sellerDashboard'&&
      <ScrollView contentContainerStyle={s.dashboard}>
@@ -1006,6 +1302,42 @@ function Nav({
 }
 
 const s=StyleSheet.create({
+  formInput: {
+  backgroundColor: '#fff',
+  borderRadius: 10,
+  padding: 13,
+  fontSize: 15,
+  marginBottom: 12,
+  borderWidth: 1,
+  borderColor: '#ddd',
+},
+editButton: {
+  backgroundColor: '#e9e9e9',
+  paddingVertical: 7,
+  paddingHorizontal: 12,
+  borderRadius: 7,
+  alignItems: 'center',
+},
+
+editButtonText: {
+  color: '#333',
+  fontSize: 11,
+  fontWeight: '800',
+},
+
+deactivateButton: {
+  backgroundColor: '#ffe5e5',
+  paddingVertical: 7,
+  paddingHorizontal: 12,
+  borderRadius: 7,
+  alignItems: 'center',
+},
+
+deactivateButtonText: {
+  color: '#c62828',
+  fontSize: 11,
+  fontWeight: '800',
+},
  safe:{flex:1,backgroundColor:'#fff8e8'},
  container:{flex:1,backgroundColor:'#fff8e8'},
  header:{height:76,paddingHorizontal:20,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},

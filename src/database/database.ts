@@ -330,6 +330,7 @@ export async function getDemoOrderIds(): Promise<{
     condominioId: condominio.id,
   };
 }
+
 export async function getOrders(compradorId: number): Promise<{
   id: number;
   seller: string;
@@ -368,14 +369,22 @@ export async function getOrders(compradorId: number): Promise<{
     compradorId
   );
 
-  return orders.map((order) => ({
-    ...order,
-    image: order.image ?? '',
-    status:
-      order.status === 'PENDENTE'
-        ? 'Pedido Pendente'
-        : order.status,
-  }));
+return orders.map((order) => ({
+  ...order,
+  image: order.image ?? '',
+  status:
+    order.status === 'PENDENTE'
+      ? 'Pedido Pendente'
+      : order.status === 'ACEITO'
+      ? 'Pedido Aceito'
+      : order.status === 'EM_PREPARO'
+      ? 'Em preparo'
+      : order.status === 'A_CAMINHO'
+      ? 'A caminho'
+      : order.status === 'FINALIZADO'
+      ? 'Pedido Finalizado'
+      : order.status,
+}));
 }
 
 
@@ -469,45 +478,61 @@ export async function checkDatabaseRelationships(): Promise<
   return relationships;
 }
 
-export async function createProduct(params: {
-  vendedorId: number;
-  condominioId: number;
-  titulo: string;
-  descricao: string;
-  preco: number;
-  fotoUrl?: string;
-}): Promise<number> {
-  const database = await getDatabase();
 
-  if (!params.titulo.trim()) {
-    throw new Error('O nome do produto é obrigatório.');
+  export async function createProduct(params: {
+    vendedorId: number;
+    condominioId: number;
+    titulo: string;
+    descricao: string;
+    preco: number;
+    fotoUrl?: string;
+  }): Promise<number> {
+    const database = await getDatabase();
+
+    if (!params.titulo.trim()) {
+      throw new Error('O nome do produto é obrigatório.');
+    }
+
+    if (!Number.isFinite(params.preco) || params.preco < 0) {
+      throw new Error('Informe um preço válido.');
+    }
+
+    const quantidade = await database.getFirstAsync<{ total: number }>(
+      `SELECT COUNT(*) AS total
+      FROM produto
+      WHERE vendedor_id = ?
+        AND status = 'ATIVO'`,
+      params.vendedorId
+    );
+
+    if ((quantidade?.total ?? 0) >= 15) {
+      throw new Error(
+        'Você atingiu o limite de 15 produtos ativos.'
+      );
+    }
+
+    const result = await database.runAsync(
+      `INSERT INTO produto (
+        vendedor_id,
+        condominio_id,
+        titulo,
+        descricao,
+        preco,
+        foto_url,
+        status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      params.vendedorId,
+      params.condominioId,
+      params.titulo.trim(),
+      params.descricao.trim(),
+      params.preco,
+      params.fotoUrl ?? null,
+      'ATIVO'
+    );
+
+    return result.lastInsertRowId;
   }
 
-  if (params.preco < 0) {
-    throw new Error('O preço não pode ser negativo.');
-  }
-
-  const result = await database.runAsync(
-    `INSERT INTO produto (
-      vendedor_id,
-      condominio_id,
-      titulo,
-      descricao,
-      preco,
-      foto_url,
-      status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    params.vendedorId,
-    params.condominioId,
-    params.titulo.trim(),
-    params.descricao.trim(),
-    params.preco,
-    params.fotoUrl ?? null,
-    'ATIVO'
-  );
-
-  return result.lastInsertRowId;
-}
 
 export async function getProductsBySeller(vendedorId: number) {
   const database = await getDatabase();
@@ -601,13 +626,44 @@ export async function deactivateProduct(
 }
 
 
+
 export async function reactivateProduct(
   produtoId: number,
   vendedorId: number
 ): Promise<void> {
   const database = await getDatabase();
 
-  const result = await database.runAsync(
+  const produto = await database.getFirstAsync<{ id: number }>(
+    `SELECT id
+     FROM produto
+     WHERE id = ?
+       AND vendedor_id = ?
+       AND status = 'INATIVO'`,
+    produtoId,
+    vendedorId
+  );
+
+  if (!produto) {
+    throw new Error(
+      'Produto não encontrado, já ativo ou você não tem permissão para reativá-lo.'
+    );
+  }
+
+  const quantidade = await database.getFirstAsync<{ total: number }>(
+    `SELECT COUNT(*) AS total
+     FROM produto
+     WHERE vendedor_id = ?
+       AND status = 'ATIVO'`,
+    vendedorId
+  );
+
+  if ((quantidade?.total ?? 0) >= 15) {
+    throw new Error(
+      'Você atingiu o limite de 15 produtos ativos.'
+    );
+  }
+
+  await database.runAsync(
     `UPDATE produto
      SET status = 'ATIVO'
      WHERE id = ?
@@ -616,12 +672,6 @@ export async function reactivateProduct(
     produtoId,
     vendedorId
   );
-
-  if (result.changes === 0) {
-    throw new Error(
-      'Produto não encontrado, já ativo ou você não tem permissão para reativá-lo.'
-    );
-  }
 }
 
 
@@ -1187,7 +1237,6 @@ export async function getMessagesByOrderForParticipant(
 
   return getMessagesByOrder(pedidoId);
 }
-
 
 export async function getUserProfile(usuarioId: number) {
   const database = await getDatabase();
