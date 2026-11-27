@@ -647,34 +647,58 @@ async function handleSendMessage() {
     </View>
 
     {screen==='home'&&
-     <ScrollView contentContainerStyle={s.content}>
-      <Text style={s.title}>Produtos da vizinhança</Text>
+     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
+      <Text role="screen" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.md}}>
+       Produtos da vizinhança
+      </Text>
 
-      <View style={s.search}>
-       <Ionicons name="search" size={18} color="#777"/>
-       <TextInput
+      <View style={{paddingHorizontal:spacing.lg,marginBottom:spacing.md}}>
+       <Field
         value={search}
         onChangeText={setSearch}
         placeholder="Buscar produto"
-        style={s.input}
+        accessibilityLabel="Buscar produto"
+        icon="search"
+        shape="pill"
+        autoCorrect={false}
        />
       </View>
 
-      {filtered.map(p=>
-       <View style={s.product} key={p.id}>
-        <Image source={{uri:p.image}} style={s.productImg}/>
-
-        <View style={{flex:1,paddingLeft:12}}>
-         <Text style={s.seller}>{p.seller}</Text>
-         <Text style={s.productName}>{p.name}</Text>
-         <Text style={s.price}>{money(p.price)}</Text>
-
-         <Pressable style={s.red} onPress={()=>add(p)}>
-          <Text style={s.white}>Adicionar</Text>
-         </Pressable>
-        </View>
-       </View>
-      )}
+      <List
+       empty={
+        <EmptyState
+         icon="storefront-outline"
+         title={search?'Nada com esse nome':'Nenhum produto por aqui ainda'}
+         message={
+          search
+           ? 'Tente outra palavra ou limpe a busca.'
+           : 'Quando um vizinho publicar algo, aparece aqui.'
+         }
+         action={search?{label:'Limpar busca',onPress:()=>setSearch('')}:undefined}
+        />
+       }
+      >
+       {filtered.map((p,i)=>
+        <ListRow
+         key={p.id}
+         title={p.name}
+         subtitle={p.seller}
+         left={<Avatar uri={p.image||null} size="thumb" shape="rounded"/>}
+         lead="thumb"
+         right={<Price value={p.price}/>}
+         last={i===filtered.length-1}
+        >
+         <View style={{marginTop:spacing.sm,alignItems:'flex-start'}}>
+          <Button
+           title="Adicionar"
+           size="sm"
+           accessibilityLabel={`Adicionar ${p.name} ao carrinho`}
+           onPress={()=>add(p)}
+          />
+         </View>
+        </ListRow>
+       )}
+      </List>
      </ScrollView>
     }
 
@@ -1486,15 +1510,9 @@ deactivateButtonText: {
 },
  content:{padding:18,paddingBottom:100},
  dashboard:{padding:18,paddingBottom:110},
- title:{fontSize:25,fontWeight:'800',color:'#333',marginBottom:18},
- search:{height:46,backgroundColor:'#fff',borderRadius:12,flexDirection:'row',alignItems:'center',paddingHorizontal:13,marginBottom:16},
- input:{flex:1,marginLeft:8},
- product:{backgroundColor:'#fff',borderRadius:15,marginBottom:14,padding:12,flexDirection:'row',elevation:2},
- productImg:{width:105,height:105,borderRadius:12},
  seller:{fontSize:13,fontWeight:'700',color:'#4b4b4b'},
  productName:{fontSize:17,fontWeight:'800',color:'#333',marginTop:7},
  price:{fontSize:16,fontWeight:'800',color:'#333',marginTop:7},
- red:{backgroundColor:'#e74747',paddingVertical:8,paddingHorizontal:12,borderRadius:8,alignSelf:'flex-start',marginTop:8},
  white:{color:'#fff',fontWeight:'800',fontSize:12},
  sellerProfileHero:{backgroundColor:'#fff',borderRadius:18,padding:22,alignItems:'center',elevation:2,marginBottom:22},
  logoCircle:{width:82,height:82,borderRadius:41,backgroundColor:'#d94a4a',alignItems:'center',justifyContent:'center',marginBottom:10},
