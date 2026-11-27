@@ -12,6 +12,7 @@ import {
   Price,
   SectionHeader,
   StatusPill,
+  statusOf,
   TabBar,
   Text,
   formatBRL,
@@ -678,56 +679,60 @@ async function handleSendMessage() {
     }
 
     {screen==='orders'&&
-     <ScrollView contentContainerStyle={s.orders}>
-      <View style={s.titleRow}>
-       <Ionicons name="chevron-back" size={25} color="#333"/>
-       <Text style={s.pageTitle}>Meus pedidos</Text>
-      </View>
+     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
+      <Text role="screen" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.lg}}>
+       Meus pedidos
+      </Text>
 
-      {orders.map(o=>
-       <View style={s.order} key={o.id}>
-        <Text style={s.orderStatus}>{o.status}</Text>
+      <List
+       empty={
+        <EmptyState
+         icon="receipt-outline"
+         title="Nenhum pedido ainda"
+         message="O que você pedir dos vizinhos aparece aqui."
+         action={{label:'Ver a vitrine',onPress:()=>setScreen('home')}}
+        />
+       }
+      >
+       {orders.map((o,i)=>
+        <ListRow
+         key={o.id}
+         title={o.product}
+         subtitle={o.seller}
+         meta={dateTime(o.orderedAt)}
+         left={<Avatar uri={o.image||null} size="thumb" shape="rounded"/>}
+         lead="thumb"
+         right={<Price value={o.price}/>}
+         last={i===orders.length-1}
+        >
+         <View style={{gap:spacing.sm,marginTop:spacing.xs,alignItems:'flex-start'}}>
+          <StatusPill status={o.status}/>
 
-        <View style={s.sellerRow}>
-         <Image source={{uri:o.image}} style={s.avatar}/>
-         <Text style={s.seller}>{o.seller}</Text>
-        </View>
+          <View style={{flexDirection:'row',gap:spacing.sm,flexWrap:'wrap'}}>
+           {statusOf(o.status)==='FINALIZADO'&&
+            <Button
+             title="Avaliar pedido"
+             variant="ghost"
+             size="sm"
+             accessibilityLabel={`Avaliar o pedido ${o.id} de ${o.seller}`}
+             onPress={()=>openReview(o)}
+            />
+           }
 
-        <View style={s.item}>
-         <Text style={s.itemName}>{o.product}</Text>
-         <Image source={{uri:o.image}} style={s.food}/>
-        </View>
-
-        <View style={s.bottom}>
-         <View>
-          <Text style={s.date}>{dateTime(o.orderedAt)}</Text>
-          <Text style={s.orderPrice}>{money(o.price)}</Text>
+           <Button
+            title="Peça de novo"
+            size="sm"
+            accessibilityLabel={`Pedir ${o.product} de novo`}
+            onPress={()=>{
+             const p=products.find(x=>x.name===o.product.split(' + ')[0]);
+             if(p)add(p);
+            }}
+           />
+          </View>
          </View>
-
-         <View style={s.actions}>
-          {o.status==='Pedido Finalizado' &&
-           <Pressable
-            style={s.gray}
-            accessibilityLabel={`Avaliar o pedido ${o.id} de ${o.seller}`}
-            onPress={()=>openReview(o)}
-           >
-            <Text style={s.grayText}>Avaliar pedido</Text>
-           </Pressable>
-          }
-
-          <Pressable
-           style={s.redSmall}
-           onPress={()=>{
-            const p=products.find(x=>x.name===o.product.split(' + ')[0]);
-            if(p)add(p);
-           }}
-          >
-           <Text style={s.white}>Peça de novo</Text>
-          </Pressable>
-         </View>
-        </View>
-       </View>
-      )}
+        </ListRow>
+       )}
+      </List>
      </ScrollView>
     }
 
@@ -1447,11 +1452,8 @@ deactivateButtonText: {
   fontWeight: '800',
 },
  content:{padding:18,paddingBottom:100},
- orders:{padding:20,paddingBottom:100},
  dashboard:{padding:18,paddingBottom:110},
  title:{fontSize:25,fontWeight:'800',color:'#333',marginBottom:18},
- titleRow:{flexDirection:'row',alignItems:'center',marginBottom:18,gap:8},
- pageTitle:{fontSize:24,fontWeight:'800',color:'#333'},
  search:{height:46,backgroundColor:'#fff',borderRadius:12,flexDirection:'row',alignItems:'center',paddingHorizontal:13,marginBottom:16},
  input:{flex:1,marginLeft:8},
  product:{backgroundColor:'#fff',borderRadius:15,marginBottom:14,padding:12,flexDirection:'row',elevation:2},
@@ -1461,21 +1463,6 @@ deactivateButtonText: {
  price:{fontSize:16,fontWeight:'800',color:'#333',marginTop:7},
  red:{backgroundColor:'#e74747',paddingVertical:8,paddingHorizontal:12,borderRadius:8,alignSelf:'flex-start',marginTop:8},
  white:{color:'#fff',fontWeight:'800',fontSize:12},
- order:{backgroundColor:'#dcdcdc',borderRadius:12,padding:16,marginBottom:22,elevation:3},
- orderStatus:{fontSize:17,fontWeight:'800',color:'#4a4a4a',marginBottom:12},
- sellerRow:{flexDirection:'row',alignItems:'center',marginBottom:10},
- avatar:{width:38,height:38,borderRadius:19,marginRight:10},
- item:{backgroundColor:'#cfcfcf',borderRadius:8,minHeight:48,paddingLeft:12,paddingRight:8,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
- itemName:{fontSize:13,fontWeight:'800',color:'#4a4a4a',flex:1},
- food:{width:72,height:38,borderRadius:19},
- bottom:{marginTop:12,flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between'},
- date:{fontSize:11,fontWeight:'700',color:'#444'},
- orderPrice:{fontSize:18,fontWeight:'900',color:'#333',marginTop:7},
- actions:{flexDirection:'row',gap:7,alignItems:'center'},
- gray:{backgroundColor:'#e9e9e9',borderRadius:8,paddingVertical:8,paddingHorizontal:10,elevation:1},
- grayText:{color:'#555',fontWeight:'800',fontSize:10},
- redSmall:{backgroundColor:'#e74747',borderRadius:8,paddingVertical:8,paddingHorizontal:10},
- status:{marginTop:12,backgroundColor:'#555',borderRadius:8,paddingVertical:8,alignItems:'center'},
  empty:{color:'#777',fontSize:16,marginTop:20},
  cartItem:{backgroundColor:'#fff',borderRadius:12,padding:10,marginBottom:10,flexDirection:'row',alignItems:'center'},
  cartImg:{width:65,height:65,borderRadius:10,marginRight:12},
@@ -1491,6 +1478,8 @@ deactivateButtonText: {
  infoText:{fontSize:14,lineHeight:21,color:'#555'},
  miniProduct:{backgroundColor:'#fff',borderRadius:13,padding:10,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12},
  miniImg:{width:62,height:62,borderRadius:10},
+ gray:{backgroundColor:'#e9e9e9',borderRadius:8,paddingVertical:8,paddingHorizontal:10,elevation:1},
+ grayText:{color:'#555',fontWeight:'800',fontSize:10},
  redWide:{backgroundColor:'#e74747',borderRadius:10,paddingVertical:14,alignItems:'center',marginTop:10},
  dashboardTop:{backgroundColor:'#000',borderRadius:14,padding:16,marginBottom:12},
  dashStore:{fontSize:18,fontWeight:'900',color:'#fff'},

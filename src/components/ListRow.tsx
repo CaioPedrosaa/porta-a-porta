@@ -53,7 +53,9 @@ export function ListRow({
           paddingHorizontal: spacing.lg,
           paddingVertical: spacing.md,
           flexDirection: 'row',
-          alignItems: 'center',
+          // A row that carries extra content below the text aligns to the top,
+          // or the avatar floats in the middle of it.
+          alignItems: children ? 'flex-start' : 'center',
           gap: spacing.md,
           opacity: disabled ? 0.4 : 1,
         }}
