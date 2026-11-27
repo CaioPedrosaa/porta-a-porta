@@ -14,7 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
+import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, WaitingScreen } from '..';
 import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
@@ -436,5 +436,89 @@ describe('residents screen renders with an empty AppState', () => {
     expect(full.decideResident).toHaveBeenCalledWith(joao, 'CONFIRMADO');
     buttons[2].props.onPress();
     expect(full.decideResident).toHaveBeenCalledWith(joao, 'RECUSADO');
+  });
+});
+
+describe('seller profile screen renders with an empty AppState', () => {
+  const vendedor: Account = { ...account('CONFIRMADO'), tipo: 'VENDEDOR' };
+
+  it('SellerProfileScreen', () => {
+    const app = makeAppState({ screen: 'sellerProfile', account: vendedor });
+    const empty = render(<SellerProfileScreen app={app} account={vendedor} />);
+
+    // No rating, no orders, no products: the absent states speak, never a zero.
+    expect(texts(empty)).toEqual(
+      expect.arrayContaining([
+        'Loja de Morador Teste',
+        'Sem avaliações ainda',
+        'Bloco A, apto 101 • combine a retirada pelo chat',
+        'Sobre a loja',
+        'Produtos artesanais preparados pelos moradores do condomínio. Faça seu pedido e combine a retirada ou entrega pelo chat.',
+        'Pedidos recebidos',
+        'Nenhum pedido recebido',
+        'Quando um vizinho pedir, ele aparece aqui.',
+        'Produtos ativos',
+        '/15 produtos ativos',
+        'Nenhum produto ativo',
+        'Cadastre o que você faz para os vizinhos verem.',
+      ]),
+    );
+    // The count is JSX text next to an expression: two string children, number first.
+    const emptyLines = texts(empty);
+    expect(emptyLines[emptyLines.indexOf('/15 produtos ativos') - 1]).toBe('0');
+    expect(empty.root.findAllByType(Button).map((b) => b.props.title)).toEqual(['Adicionar produto', 'Abrir dashboard de vendas']);
+
+    // With data: the rating line, an order and a product, each with its handlers.
+    const pedido = {
+      id: 31,
+      comprador_id: 9,
+      nome_comprador: 'Joao Lima',
+      bloco_unidade: 'Bloco B, apto 202',
+      data_pedido: '2026-11-27T14:05:00.000Z',
+      status_entrega: 'ACEITO',
+      total: 25,
+      produtos: 'Bolo de cenoura',
+    };
+    const bolo = { id: 7, titulo: 'Bolo de cenoura', descricao: 'Com cobertura', preco: 25, foto_url: null, status: 'ATIVO', condominio_id: 1 };
+    const full = makeAppState({
+      screen: 'sellerProfile',
+      account: vendedor,
+      sellerRating: { media: 4.5, totalAvaliacoes: 2 },
+      sellerOrders: [pedido],
+      activeSellerProducts: [bolo],
+    });
+    const tree = render(<SellerProfileScreen app={full} account={vendedor} />);
+    const lines = texts(tree);
+
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        '4,5 • 2 avaliações',
+        'Pedido #31',
+        'Bolo de cenoura',
+        'Joao Lima • Bloco B, apto 202',
+        'Com cobertura',
+        '/15 produtos ativos',
+      ]),
+    );
+    expect(lines[lines.indexOf('/15 produtos ativos') - 1]).toBe('1');
+    expect(lines).not.toContain('Sem avaliações ainda');
+    expect(lines).not.toContain('Nenhum pedido recebido');
+    expect(lines).not.toContain('Nenhum produto ativo');
+
+    const byTitle = (title: string) => tree.root.findAllByType(Button).find((b) => b.props.title === title)!;
+    byTitle('Avançar status').props.onPress();
+    expect(full.advance).toHaveBeenCalledWith(31);
+    byTitle('Conversar').props.onPress();
+    expect(full.openSellerConversation).toHaveBeenCalledWith(pedido);
+    byTitle('Desativar').props.onPress();
+    expect(full.handleDeactivateSellerProduct).toHaveBeenCalledWith(7);
+    byTitle('Editar').props.onPress();
+    expect(full.setProductTitle).toHaveBeenCalledWith('Bolo de cenoura');
+    expect(full.setProductPrice).toHaveBeenCalledWith('25');
+    expect(full.setEditingProductId).toHaveBeenCalledWith(7);
+    expect(full.setScreen).toHaveBeenCalledWith('sellerProductForm');
+    byTitle('Abrir dashboard de vendas').props.onPress();
+    expect(full.setScreen).toHaveBeenCalledWith('sellerDashboard');
+    expect(full.loadSellerSummary).toHaveBeenCalledTimes(1);
   });
 });

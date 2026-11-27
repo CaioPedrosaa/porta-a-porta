@@ -8,5 +8,6 @@ export { ResidentsScreen } from './ResidentsScreen';
 export { ReviewScreen } from './ReviewScreen';
 export { SellerDashboardScreen } from './SellerDashboardScreen';
 export { SellerProductFormScreen } from './SellerProductFormScreen';
+export { SellerProfileScreen } from './SellerProfileScreen';
 export { SignupScreen } from './SignupScreen';
 export { WaitingScreen } from './WaitingScreen';
