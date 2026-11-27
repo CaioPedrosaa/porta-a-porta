@@ -10,6 +10,7 @@ export { Metric } from './Metric';
 export { MonthlyChart } from './MonthlyChart';
 export { Pill, RoleBadge } from './Pill';
 export { Price, formatBRL } from './Price';
+export { Rating } from './Rating';
 export { SectionHeader } from './SectionHeader';
 export { StatusPill, statusLabel, statusOf, type PedidoStatus } from './StatusPill';
 export { TabBar, type Tab } from './TabBar';
