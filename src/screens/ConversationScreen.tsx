@@ -2,14 +2,10 @@ import React from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Button, Field, Text } from '../components';
-import type { Chat } from '../data/types';
 import type { AppState } from '../data/useAppState';
 import { radius, spacing, touchTarget, useTheme } from '../theme';
 
-// `chat` is the narrowed `selectedChat`: App.tsx only mounts this screen once
-// its guard has proved there is one, and the prop type carries that proof.
-// The body does not read it today -- the header already shows the chat's name.
-export function ConversationScreen({app}:{app:AppState;chat:Chat}){
+export function ConversationScreen({app}:{app:AppState}){
  const {chatMessages, currentUserId, message, setMessage, handleSendMessage} = app;
  const t = useTheme();
 

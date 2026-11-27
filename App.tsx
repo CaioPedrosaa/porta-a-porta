@@ -948,7 +948,7 @@ export default function App(){
 
     {screen==='chat'&&<ChatScreen app={app}/>}
 
-    {screen==='conversation'&&selectedChat&&<ConversationScreen app={app} chat={selectedChat}/>}
+    {screen==='conversation'&&selectedChat&&<ConversationScreen app={app}/>}
 
    {screen !== 'conversation' && (
     <TabBar

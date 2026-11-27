@@ -159,7 +159,7 @@ describe('conversation screen renders with an empty AppState', () => {
       currentUserId: 1,
       chatMessages: [msg(1, 1, 'Pode deixar na portaria?'), msg(2, 2, 'Pode sim')],
     });
-    const tree = render(<ConversationScreen app={app} chat={chat} />);
+    const tree = render(<ConversationScreen app={app} />);
 
     expect(texts(tree)).toEqual(expect.arrayContaining(['Pode deixar na portaria?', 'Pode sim']));
     expect(tree.root.findByType(TextInput).props.placeholder).toBe('Digite uma mensagem...');
@@ -170,7 +170,7 @@ describe('conversation screen renders with an empty AppState', () => {
     expect(send.props.disabled).toBe(true);
 
     const drafted = makeAppState({ screen: 'conversation', selectedChat: chat, message: 'Obrigado' });
-    const withDraft = render(<ConversationScreen app={drafted} chat={chat} />);
+    const withDraft = render(<ConversationScreen app={drafted} />);
     const sendDraft = withDraft.root.findByType(Button);
     expect(sendDraft.props.disabled).toBe(false);
     sendDraft.props.onPress();
