@@ -14,7 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, SellerDashboardScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
+import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
 import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
@@ -324,5 +324,55 @@ describe('seller dashboard screen renders with an empty AppState', () => {
     expect(texts(empty)).toEqual(
       expect.arrayContaining(['Nenhuma venda encontrada', 'As vendas finalizadas da loja aparecem aqui.']),
     );
+  });
+});
+
+describe('review screen renders with an empty AppState', () => {
+  const order = {
+    id: 12,
+    seller: 'Marta Souza',
+    sellerId: 2,
+    product: 'Bolo de cenoura',
+    price: 25,
+    image: '',
+    status: 'FINALIZADO',
+    orderedAt: '2026-11-27T14:05:00.000Z',
+  };
+
+  it('ReviewScreen', () => {
+    const app = makeAppState({ screen: 'review', reviewOrder: order });
+    const tree = render(<ReviewScreen app={app} order={order} />);
+
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining([
+        'Marta Souza',
+        'Bolo de cenoura',
+        'Que nota você dá?',
+        'Quer contar o que achou?',
+        'Enviar avaliação',
+        'Escolha de 1 a 5 estrelas para poder enviar.',
+      ]),
+    );
+    expect(texts(tree).some((line) => line.startsWith('Pedido #12 • R$'))).toBe(true);
+
+    // Five stars, the label of the first one singular; no score yet, so no sending.
+    const stars = tree.root.findAll(
+      (node) => typeof node.props.accessibilityLabel === 'string' && /estrelas?$/.test(node.props.accessibilityLabel) && node.props.onPress,
+    );
+    expect(stars.map((s) => s.props.accessibilityLabel)).toEqual(['1 estrela', '2 estrelas', '3 estrelas', '4 estrelas', '5 estrelas']);
+    stars[3].props.onPress();
+    expect(app.setReviewScore).toHaveBeenCalledWith(4);
+
+    expect(tree.root.findByType(Button).props.disabled).toBe(true);
+    expect(tree.root.findByType(TextInput).props.placeholder).toBe('Opcional, até 500 caracteres');
+
+    // With a score the hint goes away and sending is the app's handler.
+    const scored = makeAppState({ screen: 'review', reviewOrder: order, reviewScore: 4 });
+    const scoredTree = render(<ReviewScreen app={scored} order={order} />);
+    expect(texts(scoredTree)).not.toContain('Escolha de 1 a 5 estrelas para poder enviar.');
+    const send = scoredTree.root.findByType(Button);
+    expect(send.props.disabled).toBe(false);
+    send.props.onPress();
+    expect(scored.submitReview).toHaveBeenCalledTimes(1);
   });
 });

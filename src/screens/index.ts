@@ -4,6 +4,7 @@ export { InviteScreen } from './InviteScreen';
 export { LoginScreen } from './LoginScreen';
 export { OrdersScreen } from './OrdersScreen';
 export { ProfileScreen } from './ProfileScreen';
+export { ReviewScreen } from './ReviewScreen';
 export { SellerDashboardScreen } from './SellerDashboardScreen';
 export { SellerProductFormScreen } from './SellerProductFormScreen';
 export { SignupScreen } from './SignupScreen';

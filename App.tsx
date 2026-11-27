@@ -31,11 +31,9 @@ import {
 } from './src/components';
 import { radius, spacing, touchTarget, useTheme, weight } from './src/theme';
 import { useAppState } from './src/data/useAppState';
-import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, SellerDashboardScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from './src/screens';
+import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from './src/screens';
 import type { Product } from './src/data/types';
 import { dateTime } from './src/lib/format';
-
-const money = formatBRL;
 
 // Quatro abas fixas, e o carrinho não é uma delas: ele é um destino momentâneo
 // -- você entra, confere e sai -- então vive no header como sheet, e a aba que
@@ -684,69 +682,7 @@ export default function App(){
 
     {screen==='sellerDashboard'&&<SellerDashboardScreen app={app} account={account}/>}
 
-    {screen==='review'&&reviewOrder&&
-     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-      <List>
-       <ListRow
-        title={reviewOrder.seller}
-        subtitle={reviewOrder.product}
-        meta={`Pedido #${reviewOrder.id} • ${money(reviewOrder.price)}`}
-        left={<Avatar uri={reviewOrder.image||null} size="thumb" shape="rounded"/>}
-        lead="thumb"
-        last
-       />
-      </List>
-
-      <SectionHeader title="Que nota você dá?"/>
-
-      <View style={{flexDirection:'row',gap:spacing.sm,paddingHorizontal:spacing.md}}>
-       {[1,2,3,4,5].map(nota=>
-        <Pressable
-         key={nota}
-         style={({pressed})=>({width:touchTarget,height:touchTarget,alignItems:'center',justifyContent:'center',opacity:pressed?0.6:1})}
-         accessibilityRole="button"
-         accessibilityLabel={nota===1?'1 estrela':`${nota} estrelas`}
-         accessibilityState={{selected:reviewScore===nota}}
-         onPress={()=>setReviewScore(nota)}
-        >
-         <Ionicons
-          name={nota<=reviewScore?'star':'star-outline'}
-          size={32}
-          color={(nota<=reviewScore?t.gold:t.colors.ink3) as string}
-         />
-        </Pressable>
-       )}
-      </View>
-
-      <SectionHeader title="Quer contar o que achou?"/>
-
-      <View style={{paddingHorizontal:spacing.lg,gap:spacing.lg}}>
-       <Field
-        value={reviewComment}
-        onChangeText={setReviewComment}
-        placeholder="Opcional, até 500 caracteres"
-        accessibilityLabel="Comentário sobre o pedido"
-        multiline
-        rows={3}
-        maxLength={500}
-       />
-
-       <Button
-        title="Enviar avaliação"
-        wide
-        loading={reviewSaving}
-        disabled={reviewScore===0}
-        onPress={submitReview}
-       />
-
-       {reviewScore===0&&
-        <Text role="meta" style={{textAlign:'center'}}>
-         Escolha de 1 a 5 estrelas para poder enviar.
-        </Text>
-       }
-      </View>
-     </ScrollView>
-    }
+    {screen==='review'&&reviewOrder&&<ReviewScreen app={app} order={reviewOrder}/>}
 
     {screen==='chat'&&<ChatScreen app={app}/>}
 
