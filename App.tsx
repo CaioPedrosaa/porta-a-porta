@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, SafeAreaView, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import {
@@ -1063,9 +1063,9 @@ async function handleSendMessage() {
     }
 
     {screen==='sellerDashboard'&&
-     <ScrollView contentContainerStyle={s.dashboard}>
+     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
       <Back
-       title="Dashboard de Vendas"
+       title="Dashboard de vendas"
        onPress={()=>{
         setScreen('sellerProfile');
         loadSellerOrders();
@@ -1073,172 +1073,76 @@ async function handleSendMessage() {
        }}
       />
 
-      <View style={s.dashboardTop}>
-       <Text style={s.dashStore}>Padaria da dona Roberta</Text>
-       <Text style={s.dashPeriod}>Visão geral • {currentMonthLabel()}</Text>
+      <View style={{paddingHorizontal:spacing.lg,gap:2}}>
+       <Text role="store">Padaria da dona Roberta</Text>
+       <Text role="meta">Visão geral • {currentMonthLabel()}</Text>
       </View>
 
-      
+      <View style={{flexDirection:'row',gap:spacing.sm,paddingHorizontal:spacing.lg,marginTop:spacing.lg}}>
+       <Metric
+        title="Receita do dia"
+        value={formatBRL(dailyRevenue)}
+        icon="trending-up-outline"
+       />
+       <Metric
+        title="Pedidos finalizados"
+        value={String(salesSummary.totalPedidos)}
+        icon="cart-outline"
+       />
+       <Metric
+        title="Ticket médio"
+        value={formatBRL(
+         salesSummary.totalPedidos>0
+          ? salesSummary.faturamentoTotal/salesSummary.totalPedidos
+          : 0
+        )}
+        icon="analytics-outline"
+       />
+      </View>
 
-<View style={s.metricRow}>
-  <View style={{ flex: 1, minWidth: 0 }}>
-    <Metric
-      title="Receita do Dia"
-      value={`R$ ${dailyRevenue.toFixed(2).replace('.', ',')}`}
-      icon="trending-up-outline"
-    />
-  </View>
+      <SectionHeader title="Receita mensal"/>
 
-  <View style={{ flex: 1, minWidth: 0 }}>
-    <Metric
-      title="Pedidos Finalizados"
-      value={String(salesSummary.totalPedidos)}
-      icon="cart-outline"
-    />
-  </View>
+      <View style={{paddingHorizontal:spacing.lg,gap:spacing.sm}}>
+       <Text role="meta">
+        Total de vendas finalizadas no mês: {formatBRL(monthlyRevenue)}
+       </Text>
 
-  <View style={{ flex: 1, minWidth: 0 }}>
-    <Metric
-      title="Ticket Médio"
-      value={`R$ ${
-        salesSummary.totalPedidos > 0
-          ? (salesSummary.faturamentoTotal / salesSummary.totalPedidos)
-              .toFixed(2)
-              .replace('.', ',')
-          : '0,00'
-      }`}
-      icon="analytics-outline"
-    />
-  </View>
-</View>
+       <MonthlyChart data={monthlySales}/>
+      </View>
 
+      <SectionHeader title="Vendas recentes"/>
 
-      <View style={s.chartCard}>
-       <Text style={s.chartTitle}>Receita Mensal</Text>
-<Text style={{ color: '#777', fontSize: 13, marginTop: 4 }}>
-  Total de vendas finalizadas no mês: R$ {monthlyRevenue.toFixed(2).replace('.', ',')}
-</Text>
-    
-
-<View style={s.chart}>
-  {(() => {
-    const meses = [
-      'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
-      'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez',
-    ];
-
-    const valores = meses.map((_, index) => {
-      const registro = monthlySales.find(
-        (item) => item.mes === index + 1
-      );
-      return registro?.faturamento ?? 0;
-    });
-
-    const maiorValor = Math.max(...valores, 1);
-
-    return (
-      <View
-        style={{
-          flex: 1,
-          flexDirection: 'row',
-          alignItems: 'flex-end',
-          justifyContent: 'space-around',
-          paddingTop: 20,
-          paddingBottom: 25,
-        }}
+      <List
+       empty={
+        <EmptyState
+         icon="analytics-outline"
+         title="Nenhuma venda encontrada"
+         message="As vendas finalizadas da loja aparecem aqui."
+        />
+       }
       >
-        {valores.map((valor, index) => (
-          <View
-            key={meses[index]}
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-              height: '100%',
-            }}
-          >
-            <View
-              style={{
-                width: '55%',
-                height: `${Math.max(
-                  (valor / maiorValor) * 100,
-                  valor > 0 ? 4 : 0
-                )}%`,
-                backgroundColor: '#2E7D32',
-                borderTopLeftRadius: 4,
-                borderTopRightRadius: 4,
-                minHeight: valor > 0 ? 4 : 0,
-              }}
-            />
-            <Text style={{ fontSize: 9, color: '#777', marginTop: 6 }}>
-              {meses[index]}
-            </Text>
+       {recentSales.map((sale,i)=>
+        <ListRow
+         key={sale.pedidoId}
+         title={`Pedido #${sale.pedidoId}`}
+         subtitle={sale.produtos}
+         meta={`${sale.comprador} • ${new Date(sale.dataPedido).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`}
+         left={<Avatar uri={sale.imagem} size="thumb" shape="rounded"/>}
+         lead="thumb"
+         right={
+          <View style={{alignItems:'flex-end',gap:spacing.xs}}>
+           <Price value={Number(sale.total)}/>
+           <StatusPill status={sale.status}/>
           </View>
-        ))}
-      </View>
-    );
-  })()}
-</View>
-</View>
+         }
+         last={i===recentSales.length-1}
+        />
+       )}
+      </List>
 
-<Text style={s.sectionTitle}>Feed de Vendas Recentes</Text>
-
-      
-      {recentSales.map((sale) => (
-        <View style={s.saleRow} key={sale.pedidoId}>
-          <Image
-            source={
-  sale.imagem
-    ? { uri: sale.imagem }
-    : undefined
-}
-            style={s.saleAvatar}
-          />
-
-          <View style={{ flex: 1 }}>
-            <Text style={s.saleTitle}>
-              Pedido #{sale.pedidoId}
-            </Text>
-            <Text style={s.saleTime}>
-              {sale.comprador} ·{' '}
-              {new Date(sale.dataPedido).toLocaleTimeString('pt-BR', {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </Text>
-            <Text
-              style={{ color: '#777', fontSize: 11 }}
-              numberOfLines={1}
-            >
-              {sale.produtos}
-            </Text>
-          </View>
-
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={s.saleValue}>
-              {`R$ ${Number(sale.total).toFixed(2).replace('.', ',')}`}
-            </Text>
-            <Text style={{ color: '#777', fontSize: 11 }}>
-              {sale.status}
-            </Text>
-          </View>
-        </View>
-      ))}
-
-      {recentSales.length === 0 && (
-        <Text style={{ color: '#777', textAlign: 'center', marginVertical: 20 }}>
-          Nenhuma venda encontrada.
-        </Text>
-      )}
-
-      <View style={s.reportRow}>
-       <Pressable style={s.reportBtn}>
-        <Text style={s.reportText}>Ver Relatório Completo</Text>
-       </Pressable>
-
-       <Pressable style={s.filterBtn}>
-        <Text style={s.white}>Filtrar por Data</Text>
-       </Pressable>
+      <View style={{flexDirection:'row',gap:spacing.md,paddingHorizontal:spacing.lg,paddingTop:spacing.xl}}>
+       <Button title="Ver relatório completo" variant="ghost" disabled onPress={()=>{}} style={{flex:1}}/>
+       <Button title="Filtrar por data" disabled onPress={()=>{}} style={{flex:1}}/>
       </View>
      </ScrollView>
     }
@@ -1437,105 +1341,92 @@ function Back({title,onPress}:{title:string;onPress:()=>void}){
 }
 
 
+// Metric and MonthlyChart stay local on purpose: the dashboard is rewritten in
+// the P2, and only its skeleton is migrated here (plan section 5).
 function Metric({
   title,
   value,
   icon,
-  wide,
 }: {
   title: string;
   value: string;
   icon: React.ComponentProps<typeof Ionicons>['name'];
-  wide?: boolean;
 }) {
+  const t = useTheme();
+
   return (
     <View
-      style={[
-        s.metric,
-        wide && s.metricWide,
-        { flex: 1, minWidth: 0 },
-      ]}
+      style={{
+        flex: 1,
+        minWidth: 0,
+        minHeight: 108,
+        gap: spacing.xs,
+        padding: spacing.md,
+        borderRadius: radius.md,
+        backgroundColor: t.colors.surface3,
+        justifyContent: 'space-between',
+      }}
     >
-      <Text
-        style={s.metricTitle}
-        numberOfLines={2}
-        adjustsFontSizeToFit
-      >
+      <Text role="meta" numberOfLines={2}>
         {title}
       </Text>
 
-      <Text
-        style={s.metricValue}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.7}
-      >
+      <Text role="price" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
         {value}
       </Text>
 
-      <Ionicons name={icon} size={24} color="#555" />
+      <Ionicons name={icon} size={20} color={t.colors.ink3 as string} />
     </View>
   );
 }
 
-const s=StyleSheet.create({
-   content:{padding:18,paddingBottom:100},
- dashboard:{padding:18,paddingBottom:110},
- productName:{fontSize:17,fontWeight:'800',color:'#333',marginTop:7},
- price:{fontSize:16,fontWeight:'800',color:'#333',marginTop:7},
- white:{color:'#fff',fontWeight:'800',fontSize:12},
- sectionTitle:{fontSize:20,fontWeight:'900',color:'#333',marginTop:8,marginBottom:10},
- infoCard:{backgroundColor:'#fff',borderRadius:14,padding:15,elevation:1,marginBottom:12},
- infoText:{fontSize:14,lineHeight:21,color:'#555'},
- redWide:{backgroundColor:'#e74747',borderRadius:10,paddingVertical:14,alignItems:'center',marginTop:10},
- dashboardTop:{backgroundColor:'#000',borderRadius:14,padding:16,marginBottom:12},
- dashStore:{fontSize:18,fontWeight:'900',color:'#fff'},
- dashPeriod:{fontSize:12,color:'#ddd',marginTop:4},
+const MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 
-metricRow: {
-  flexDirection: 'row',
-  gap: 8,
-  alignItems: 'stretch',
-},
+function MonthlyChart({ data }: { data: { mes: number; faturamento: number }[] }) {
+  const t = useTheme();
+  const values = MONTHS.map(
+    (_, index) => data.find((item) => item.mes === index + 1)?.faturamento ?? 0
+  );
+  const peak = Math.max(...values, 1);
 
-metric: {
-  backgroundColor: '#dcdcdc',
-  borderRadius: 14,
-  padding: 12,
-  flex: 1,
-  minWidth: 0,
-  minHeight: 112,
-  justifyContent: 'space-between',
-  elevation: 2,
-},
-
-metricWide: {
-  flex: 1,
-},
-
- metricTitle:{fontSize:13,fontWeight:'800',color:'#222'},
- metricValue:{fontSize:18,fontWeight:'900',color:'#111'},
- chartCard:{backgroundColor:'#dcdcdc',borderRadius:15,padding:16,marginTop:12,elevation:2},
- chartTitle:{fontSize:18,fontWeight:'900',color:'#222',marginBottom:8},
- chart:{height:205,position:'relative',overflow:'hidden'},
- gridLine1:{position:'absolute',left:30,right:0,top:20,borderTopWidth:1,borderTopColor:'#bbb'},
- gridLine2:{position:'absolute',left:30,right:0,top:70,borderTopWidth:1,borderTopColor:'#bbb'},
- gridLine3:{position:'absolute',left:30,right:0,top:120,borderTopWidth:1,borderTopColor:'#bbb'},
- gridLine4:{position:'absolute',left:30,right:0,top:170,borderTopWidth:1,borderTopColor:'#bbb'},
- axis0:{position:'absolute',left:0,top:162,fontSize:11},
- axis1:{position:'absolute',left:0,top:112,fontSize:11},
- axis2:{position:'absolute',left:0,top:62,fontSize:11},
- axis3:{position:'absolute',left:0,top:12,fontSize:11},
- segment:{position:'absolute',height:4,backgroundColor:'#7d858e',borderRadius:2},
- xLabels:{position:'absolute',left:32,right:0,bottom:0,flexDirection:'row',justifyContent:'space-between',paddingRight:12},
- saleRow:{backgroundColor:'#dcdcdc',borderRadius:13,padding:11,marginBottom:10,flexDirection:'row',alignItems:'center',gap:8,elevation:2},
- saleAvatar:{width:48,height:48,borderRadius:24},
- saleTitle:{fontSize:15,fontWeight:'900',color:'#222'},
- saleTime:{fontSize:12,color:'#555',marginTop:2},
- saleValue:{fontSize:16,fontWeight:'900',color:'#222'},
- saleFood:{width:55,height:38,borderRadius:20},
- reportRow:{flexDirection:'row',gap:10,marginTop:8},
- reportBtn:{flex:1,backgroundColor:'#fff',borderRadius:10,paddingVertical:14,alignItems:'center',elevation:2},
- reportText:{fontSize:12,fontWeight:'900',color:'#222'},
- filterBtn:{flex:1,backgroundColor:'#e74747',borderRadius:10,paddingVertical:14,alignItems:'center'},
-});
+  return (
+    <View
+      style={{
+        height: 180,
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        gap: spacing.xs,
+        paddingTop: spacing.lg,
+      }}
+      accessibilityRole="image"
+      accessibilityLabel={`Receita por mês. Maior valor: ${formatBRL(peak)}.`}
+    >
+      {values.map((value, index) => (
+        <View
+          key={MONTHS[index]}
+          style={{
+            flex: 1,
+            height: '100%',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+            gap: spacing.xs,
+          }}
+        >
+          <View
+            style={{
+              width: '60%',
+              height: `${Math.max((value / peak) * 100, value > 0 ? 4 : 0)}%`,
+              minHeight: value > 0 ? 4 : 0,
+              borderTopLeftRadius: spacing.xs,
+              borderTopRightRadius: spacing.xs,
+              backgroundColor: t.brand,
+            }}
+          />
+          <Text role="meta" style={{ fontSize: 9 }}>
+            {MONTHS[index]}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
