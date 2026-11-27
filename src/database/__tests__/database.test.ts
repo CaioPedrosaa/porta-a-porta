@@ -8,6 +8,9 @@ import {
   initializeDatabase,
   getProducts,
   seedDatabase,
+  getSellerSalesSummary,
+  getSellerSalesByPeriod,
+  getOrders,
 } from '../database';
 
 const mockDatabase = {
@@ -100,5 +103,50 @@ test('3. Deve verificar os dados antes de evitar duplicações', async () => {
   expect(
     comandos.every((sql) => sql.includes('WHERE NOT EXISTS'))
   ).toBe(true);
+});
+
+test('4. O resumo de vendas conta só pedido FINALIZADO (D4)', async () => {
+  mockDatabase.getFirstAsync.mockResolvedValue({
+    totalPedidos: 0,
+    faturamentoTotal: 0,
+  });
+
+  await getSellerSalesSummary(1);
+
+  const sql = mockDatabase.getFirstAsync.mock.calls[0][0] as string;
+
+  // O card da tela diz "Pedidos Finalizados": a query tem que dizer o mesmo.
+  expect(sql).toContain("pedido.status_entrega = 'FINALIZADO'");
+  expect(sql).not.toContain("!= 'CANCELADO'");
+});
+
+test('5. Resumo e receita por período filtram o mesmo status (D4)', async () => {
+  mockDatabase.getFirstAsync.mockResolvedValue({
+    totalPedidos: 0,
+    faturamentoTotal: 0,
+  });
+
+  await getSellerSalesSummary(1);
+  await getSellerSalesByPeriod(1, '2026-11-01T03:00:00.000Z', '2026-12-01T03:00:00.000Z');
+
+  const [resumoSql, periodoSql] = mockDatabase.getFirstAsync.mock.calls.map(
+    (call) => call[0] as string
+  );
+
+  const statusDoFiltro = (sql: string) =>
+    sql.match(/pedido\.status_entrega\s*(!?=)\s*'(\w+)'/)?.slice(1).join(' ');
+
+  expect(statusDoFiltro(resumoSql)).toBe(statusDoFiltro(periodoSql));
+});
+
+test('6. getOrders devolve data do pedido e vendedor (D7, D8)', async () => {
+  mockDatabase.getAllAsync.mockResolvedValue([]);
+
+  await getOrders(2);
+
+  const sql = mockDatabase.getAllAsync.mock.calls[0][0] as string;
+
+  expect(sql).toContain('pedido.data_pedido AS orderedAt');
+  expect(sql).toContain('MIN(produto.vendedor_id) AS sellerId');
 });
 });
