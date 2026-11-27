@@ -14,7 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
+import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
 import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
@@ -175,5 +175,49 @@ describe('conversation screen renders with an empty AppState', () => {
     expect(sendDraft.props.disabled).toBe(false);
     sendDraft.props.onPress();
     expect(drafted.handleSendMessage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('orders screen renders with an empty AppState', () => {
+  const order = (id: number, status: string) => ({
+    id,
+    seller: 'Marta Souza',
+    sellerId: 2,
+    product: 'Bolo de cenoura + Café',
+    price: 32,
+    image: '',
+    status,
+    orderedAt: '2026-11-27T14:05:00.000Z',
+  });
+  const bolo = { id: 9, seller: 'Marta Souza', sellerId: 2, name: 'Bolo de cenoura', price: 24, image: '' };
+
+  it('OrdersScreen', () => {
+    const finished = order(12, 'Pedido Finalizado');
+    const pending = order(13, 'PENDENTE');
+    const app = makeAppState({ screen: 'orders', orders: [finished, pending], products: [bolo] });
+    const tree = render(<OrdersScreen app={app} />);
+
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining(['Meus pedidos', 'Bolo de cenoura + Café', 'Marta Souza', 'Finalizado', 'Pendente']),
+    );
+
+    // Only the finished order can be reviewed; both can be ordered again.
+    const buttons = tree.root.findAllByType(Button);
+    expect(buttons.map((b) => b.props.title)).toEqual(['Avaliar', 'Peça de novo', 'Peça de novo']);
+
+    buttons[0].props.onPress();
+    expect(app.openReview).toHaveBeenCalledWith(finished);
+
+    // "Peça de novo" adds the first item of the order, matched by product name.
+    buttons[1].props.onPress();
+    expect(app.add).toHaveBeenCalledWith(bolo);
+
+    const empty = makeAppState({ screen: 'orders' });
+    const emptyTree = render(<OrdersScreen app={empty} />);
+    expect(texts(emptyTree)).toEqual(
+      expect.arrayContaining(['Nenhum pedido ainda', 'O que você pedir dos vizinhos aparece aqui.']),
+    );
+    emptyTree.root.findByType(Button).props.onPress();
+    expect(empty.setScreen).toHaveBeenCalledWith('home');
   });
 });
