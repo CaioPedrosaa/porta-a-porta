@@ -32,7 +32,7 @@ import {
 } from './src/components';
 import { radius, spacing, touchTarget, useTheme, weight } from './src/theme';
 import { useAppState } from './src/data/useAppState';
-import { InviteScreen, LoginScreen, SignupScreen, WaitingScreen } from './src/screens';
+import { InviteScreen, LoginScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from './src/screens';
 import type { Product } from './src/data/types';
 import { currentMonthLabel, dateTime } from './src/lib/format';
 
@@ -804,49 +804,7 @@ export default function App(){
      </ScrollView>
     }
 
-    {screen==='sellerProductForm'&&
-     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-      <View style={{paddingHorizontal:spacing.lg,gap:spacing.lg}}>
-       <Field
-        label="Nome do produto"
-        value={productTitle}
-        onChangeText={setProductTitle}
-        placeholder="Ex.: Bolo de cenoura"
-       />
-
-       <Field
-        label="Descrição"
-        value={productDescription}
-        onChangeText={setProductDescription}
-        placeholder="Descreva seu produto"
-        multiline
-        rows={2}
-       />
-
-       <Field
-        label="Preço (R$)"
-        value={productPrice}
-        onChangeText={setProductPrice}
-        placeholder="Ex.: 25,90"
-        keyboardType="decimal-pad"
-       />
-
-       <Field
-        label="URL da foto"
-        value={productImage}
-        onChangeText={setProductImage}
-        placeholder="https://..."
-        autoCapitalize="none"
-       />
-
-       <Button
-        title={editingProductId!==null?'Salvar alterações':'Cadastrar produto'}
-        wide
-        onPress={saveSellerProduct}
-       />
-      </View>
-     </ScrollView>
-    }
+    {screen==='sellerProductForm'&&<SellerProductFormScreen app={app}/>}
 
     {screen==='sellerDashboard'&&
      <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>

@@ -13,7 +13,8 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { InviteScreen, LoginScreen, SignupScreen, WaitingScreen } from '..';
+import { InviteScreen, LoginScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
+import { Button } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
 
@@ -24,6 +25,20 @@ function render(node: React.ReactElement) {
   });
 
   return tree;
+}
+
+// Every string the tree renders, in order: what a screen says is what a
+// refactor can silently change, so the tests below assert on it.
+function texts(tree: ReturnType<typeof create>): string[] {
+  const out: string[] = [];
+  const walk = (node: unknown): void => {
+    if (typeof node === 'string') out.push(node);
+    else if (Array.isArray(node)) node.forEach(walk);
+    else if (node && typeof node === 'object') walk((node as { children?: unknown }).children);
+  };
+  walk(tree.toJSON());
+
+  return out;
 }
 
 const account = (status: Account['status']): Account => ({
@@ -75,5 +90,26 @@ describe('pre-session screens render with an empty AppState', () => {
     const tree = render(<WaitingScreen app={makeAppState({ screen: 'pending' })} />);
 
     expect(tree.toJSON()).toBeNull();
+  });
+});
+
+describe('seller screens render with an empty AppState', () => {
+  it('SellerProductFormScreen', () => {
+    const app = makeAppState({ screen: 'sellerProductForm' });
+    const tree = render(<SellerProductFormScreen app={app} />);
+
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining(['Nome do produto', 'Descrição', 'Preço (R$)', 'URL da foto', 'Cadastrar produto']),
+    );
+    expect(texts(tree)).not.toContain('Salvar alterações');
+
+    tree.root.findByType(Button).props.onPress();
+    expect(app.saveSellerProduct).toHaveBeenCalledTimes(1);
+
+    const editing = render(
+      <SellerProductFormScreen app={makeAppState({ screen: 'sellerProductForm', editingProductId: 7 })} />,
+    );
+    expect(texts(editing)).toContain('Salvar alterações');
+    expect(texts(editing)).not.toContain('Cadastrar produto');
   });
 });
