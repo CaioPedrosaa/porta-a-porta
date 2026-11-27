@@ -48,7 +48,7 @@ export default function App(){
   setProductTitle, setProductDescription, setProductPrice, setProductImage,
   editingProductId, setEditingProductId,
   selectedChat, reviewOrder,
-  loadSellerOrders, loadSellerProducts, openChats,
+  openChats,
   add, checkout,
  } = app;
  const t = useTheme();
@@ -77,11 +77,7 @@ export default function App(){
     }
   : screen==='sellerDashboard' ? {
      title:'Dashboard de vendas',
-     onPress:()=>{
-      setScreen('sellerProfile');
-      loadSellerOrders();
-      loadSellerProducts();
-     },
+     onPress:()=>setScreen('profile'),
     }
   : null;
 
