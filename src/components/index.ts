@@ -1,4 +1,5 @@
 export { Avatar, avatarSize } from './Avatar';
+export { Back } from './Back';
 export { Button } from './Button';
 export { EmptyState } from './EmptyState';
 export { Field } from './Field';
