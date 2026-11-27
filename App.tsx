@@ -33,7 +33,7 @@ import {
 } from './src/components';
 import { radius, spacing, touchTarget, useTheme, weight } from './src/theme';
 import { useAppState } from './src/data/useAppState';
-import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from './src/screens';
+import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from './src/screens';
 import type { Product } from './src/data/types';
 import { currentMonthLabel, dateTime } from './src/lib/format';
 
@@ -434,71 +434,7 @@ export default function App(){
      </SafeAreaView>
     </Modal>
 
-    {screen==='profile'&&
-     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-      <View style={{alignItems:'center',gap:spacing.xs,paddingHorizontal:spacing.lg,paddingBottom:spacing.lg}}>
-       <Avatar size="hero" icon="person"/>
-       <Text role="screen" style={{marginTop:spacing.sm}}>Meu perfil</Text>
-       <Text role="item">{account.nome}</Text>
-       <Text role="body">{`${account.blocoUnidade} • ${account.nomeCondominio}`}</Text>
-       <Text role="meta">{account.email}</Text>
-      </View>
-
-      <List>
-       <ListRow
-        title="Perfil de vendedor"
-        subtitle="Gerencie sua loja, produtos e informações"
-        left={<Avatar icon="storefront-outline"/>}
-        chevron
-        onPress={()=>{
-         setScreen('sellerProfile');
-         loadSellerProducts();
-         loadSellerOrders();
-        }}
-       />
-
-       <ListRow
-        title="Dashboard de vendas"
-        subtitle="Acompanhe pedidos, receita e ticket médio"
-        left={<Avatar icon="bar-chart-outline"/>}
-        chevron
-        onPress={()=>{
-         setScreen('sellerDashboard');
-         loadSellerSummary();
-        }}
-       />
-
-       <ListRow
-        title="Mensagens"
-        subtitle="Converse com compradores e vendedores"
-        left={<Avatar icon="chatbubbles-outline"/>}
-        chevron
-        onPress={openChats}
-       />
-
-       {/* Linha de síndico: selo de papel e só para quem é (DESIGN.md 5). */}
-       {isSindico&&
-        <ListRow
-         title="Moradores e convites"
-         subtitle="Confirme quem mora no prédio e distribua o código"
-         left={<Avatar icon="people-outline"/>}
-         right={<RoleBadge label="síndico"/>}
-         chevron
-         onPress={openResidents}
-        />
-       }
-
-       <ListRow
-        title="Sair da conta"
-        subtitle={account.email}
-        left={<Avatar icon="log-out-outline"/>}
-        last
-        accessibilityLabel="Sair da conta"
-        onPress={confirmSignOut}
-       />
-      </List>
-     </ScrollView>
-    }
+    {screen==='profile'&&<ProfileScreen app={app} account={account}/>}
 
     {screen==='residents'&&
      <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>

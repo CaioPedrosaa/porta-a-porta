@@ -14,7 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
+import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
 import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
@@ -219,5 +219,54 @@ describe('orders screen renders with an empty AppState', () => {
     );
     emptyTree.root.findByType(Button).props.onPress();
     expect(empty.setScreen).toHaveBeenCalledWith('home');
+  });
+});
+
+describe('profile screen renders with an empty AppState', () => {
+  const rowTitled = (tree: ReturnType<typeof create>, title: string) =>
+    tree.root.findAllByType(ListRow).find((row) => row.props.title === title);
+
+  it('ProfileScreen', () => {
+    const conta = account('CONFIRMADO');
+    const app = makeAppState({ screen: 'profile', account: conta });
+    const tree = render(<ProfileScreen app={app} account={conta} />);
+
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining([
+        'Meu perfil',
+        'Morador Teste',
+        'Bloco A, apto 101 • Condominio Teste',
+        'morador@example.com',
+        'Perfil de vendedor',
+        'Dashboard de vendas',
+        'Mensagens',
+        'Sair da conta',
+      ]),
+    );
+    // The síndico row is for the síndico alone.
+    expect(rowTitled(tree, 'Moradores e convites')).toBeUndefined();
+
+    rowTitled(tree, 'Perfil de vendedor')!.props.onPress();
+    expect(app.setScreen).toHaveBeenCalledWith('sellerProfile');
+    expect(app.loadSellerProducts).toHaveBeenCalledTimes(1);
+    expect(app.loadSellerOrders).toHaveBeenCalledTimes(1);
+
+    rowTitled(tree, 'Dashboard de vendas')!.props.onPress();
+    expect(app.setScreen).toHaveBeenCalledWith('sellerDashboard');
+    expect(app.loadSellerSummary).toHaveBeenCalledTimes(1);
+
+    rowTitled(tree, 'Mensagens')!.props.onPress();
+    expect(app.openChats).toHaveBeenCalledTimes(1);
+
+    rowTitled(tree, 'Sair da conta')!.props.onPress();
+    expect(app.confirmSignOut).toHaveBeenCalledTimes(1);
+
+    const sindico = makeAppState({ screen: 'profile', account: conta, isSindico: true });
+    const sindicoTree = render(<ProfileScreen app={sindico} account={conta} />);
+    expect(texts(sindicoTree)).toEqual(
+      expect.arrayContaining(['Moradores e convites', 'Confirme quem mora no prédio e distribua o código', 'síndico']),
+    );
+    rowTitled(sindicoTree, 'Moradores e convites')!.props.onPress();
+    expect(sindico.openResidents).toHaveBeenCalledTimes(1);
   });
 });
