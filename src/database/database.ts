@@ -1,235 +1,19 @@
+import { forTenant, requireMember, requireSindico } from './tenant';
 
-import * as SQLite from 'expo-sqlite';
+import type { Session, UserStatus } from './session';
 
-let db: SQLite.SQLiteDatabase | null = null;
+// The repository. Every function here takes the session and reaches the
+// database only through forTenant(session), which refuses any query that does
+// not name $condominioId. That is the whole point of P1: the condominium is
+// not a column somebody remembers to filter by, it is the only way in.
+//
+// Portuguese is the domain language (tables, columns, screen text); English is
+// the code. Both on purpose -- CLAUDE.md rule 11.
 
-export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
-  if (!db) {
-    db = await SQLite.openDatabaseAsync('porta_a_porta.db');
-  }
+export async function getProducts(session: Session) {
+  const tenant = forTenant(session);
 
-  return db;
-}
-
-export async function initializeDatabase(): Promise<void> {
-  const database = await getDatabase();
-
-  await database.execAsync(`
-    PRAGMA foreign_keys = ON;
-
-    CREATE TABLE IF NOT EXISTS condominio (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      nome TEXT NOT NULL,
-      endereco TEXT
-    );
-
-    CREATE TABLE IF NOT EXISTS usuario (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      condominio_id INTEGER NOT NULL,
-      nome TEXT NOT NULL,
-      bloco_unidade TEXT NOT NULL,
-      email TEXT NOT NULL UNIQUE,
-      senha TEXT NOT NULL,
-      tipo_usuario TEXT NOT NULL DEFAULT 'AMBOS'
-        CHECK (tipo_usuario IN ('COMPRADOR', 'VENDEDOR', 'AMBOS')),
-      FOREIGN KEY (condominio_id) REFERENCES condominio(id)
-    );
-
-    CREATE TABLE IF NOT EXISTS produto (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      vendedor_id INTEGER NOT NULL,
-      condominio_id INTEGER NOT NULL,
-      titulo TEXT NOT NULL,
-      descricao TEXT,
-      preco REAL NOT NULL CHECK (preco >= 0),
-      foto_url TEXT,
-      status TEXT NOT NULL DEFAULT 'ATIVO',
-      FOREIGN KEY (vendedor_id) REFERENCES usuario(id),
-      FOREIGN KEY (condominio_id) REFERENCES condominio(id)
-    );
-
-    CREATE TABLE IF NOT EXISTS pedido (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      condominio_id INTEGER NOT NULL,
-      comprador_id INTEGER NOT NULL,
-      janela_horario TEXT NOT NULL,
-      status_entrega TEXT NOT NULL DEFAULT 'PENDENTE',
-      data_pedido TEXT NOT NULL,
-      FOREIGN KEY (condominio_id) REFERENCES condominio(id),
-      FOREIGN KEY (comprador_id) REFERENCES usuario(id)
-    );
-
-    CREATE TABLE IF NOT EXISTS item_pedido (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      pedido_id INTEGER NOT NULL,
-      produto_id INTEGER NOT NULL,
-      quantidade INTEGER NOT NULL CHECK (quantidade > 0),
-      preco_unitario REAL NOT NULL CHECK (preco_unitario >= 0),
-      FOREIGN KEY (pedido_id) REFERENCES pedido(id),
-      FOREIGN KEY (produto_id) REFERENCES produto(id)
-    );
-
-    CREATE TABLE IF NOT EXISTS avaliacao (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      pedido_id INTEGER NOT NULL,
-      comprador_id INTEGER NOT NULL,
-      vendedor_id INTEGER NOT NULL,
-      nota INTEGER NOT NULL CHECK (nota BETWEEN 1 AND 5),
-      comentario TEXT,
-      data_avaliacao TEXT NOT NULL,
-      FOREIGN KEY (pedido_id) REFERENCES pedido(id),
-      FOREIGN KEY (comprador_id) REFERENCES usuario(id),
-      FOREIGN KEY (vendedor_id) REFERENCES usuario(id)
-    );
-
-    CREATE TABLE IF NOT EXISTS conversa (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      pedido_id INTEGER NOT NULL UNIQUE,
-      status TEXT NOT NULL DEFAULT 'ATIVA',
-      FOREIGN KEY (pedido_id) REFERENCES pedido(id)
-    );
-
-    CREATE TABLE IF NOT EXISTS mensagem_chat (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      pedido_id INTEGER NOT NULL,
-      remetente_id INTEGER NOT NULL,
-      texto_mensagem TEXT NOT NULL,
-      data_envio TEXT NOT NULL,
-      FOREIGN KEY (pedido_id) REFERENCES pedido(id),
-      FOREIGN KEY (remetente_id) REFERENCES usuario(id)
-    );
-  `);
-}
-
-export async function seedDatabase(): Promise<void> {
-  const database = await getDatabase();
-
-  // 1. Criar o condomínio de demonstração, se necessário.
-  await database.runAsync(
-    `INSERT INTO condominio (nome, endereco)
-     SELECT ?, ?
-     WHERE NOT EXISTS (
-       SELECT 1 FROM condominio WHERE nome = ?
-     )`,
-    'Condomínio Porta a Porta',
-    'Brasília - DF',
-    'Condomínio Porta a Porta'
-  );
-
-  const condominio = await database.getFirstAsync<{ id: number }>(
-    `SELECT id FROM condominio
-     WHERE nome = ?
-     LIMIT 1`,
-    'Condomínio Porta a Porta'
-  );
-
-  if (!condominio) {
-    throw new Error('Não foi possível criar o condomínio de demonstração.');
-  }
-
-  // 2. Criar os usuários sem duplicar e-mails existentes.
-  await database.runAsync(
-    `INSERT INTO usuario
-      (condominio_id, nome, bloco_unidade, email, senha, tipo_usuario)
-     SELECT ?, ?, ?, ?, ?, ?
-     WHERE NOT EXISTS (
-       SELECT 1 FROM usuario WHERE email = ?
-     )`,
-    condominio.id,
-    'Roberta',
-    'Bloco A - 101',
-    'roberta@email.com',
-    '123456',
-    'AMBOS',
-    'roberta@email.com'
-  );
-
-  await database.runAsync(
-    `INSERT INTO usuario
-      (condominio_id, nome, bloco_unidade, email, senha, tipo_usuario)
-     SELECT ?, ?, ?, ?, ?, ?
-     WHERE NOT EXISTS (
-       SELECT 1 FROM usuario WHERE email = ?
-     )`,
-    condominio.id,
-    'Caio Matos',
-    'Bloco A - 101',
-    'caio@email.com',
-    '123456',
-    'AMBOS',
-    'caio@email.com'
-  );
-
-  const vendedor = await database.getFirstAsync<{ id: number }>(
-    `SELECT id FROM usuario WHERE email = ?`,
-    'roberta@email.com'
-  );
-
-  if (!vendedor) {
-    throw new Error('Não foi possível localizar a vendedora de demonstração.');
-  }
-
-  // 3. Inserir os produtos de demonstração, se ainda não existirem.
-  const produtos = [
-    {
-      titulo: 'Misto Quente',
-      descricao: 'Misto quente artesanal',
-      preco: 29.5,
-      foto: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=600',
-    },
-    {
-      titulo: 'Hamburguer Duplo',
-      descricao: 'Hambúrguer artesanal',
-      preco: 39.9,
-      foto: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600',
-    },
-    {
-      titulo: 'Bolo de Chocolate',
-      descricao: 'Bolo de chocolate caseiro',
-      preco: 25,
-      foto: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600',
-    },
-    {
-      titulo: 'Suco Natural 1L',
-      descricao: 'Suco natural de frutas',
-      preco: 12,
-      foto: 'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=600',
-    },
-  ];
-
-  for (const produto of produtos) {
-    await database.runAsync(
-      `INSERT INTO produto
-        (vendedor_id, condominio_id, titulo, descricao, preco, foto_url)
-       SELECT ?, ?, ?, ?, ?, ?
-       WHERE NOT EXISTS (
-         SELECT 1 FROM produto
-         WHERE vendedor_id = ? AND titulo = ?
-       )`,
-      vendedor.id,
-      condominio.id,
-      produto.titulo,
-      produto.descricao,
-      produto.preco,
-      produto.foto,
-      vendedor.id,
-      produto.titulo
-    );
-  }
-
-  const produtosNoBanco = await database.getAllAsync<{
-    id: number;
-    titulo: string;
-    status: string;
-  }>(
-    `SELECT id, titulo, status FROM produto ORDER BY id`
-  );
-}
-
-export async function getProducts() {
-  const database = await getDatabase();
-
-  return database.getAllAsync<{
+  return tenant.all<{
     id: number;
     titulo: string;
     descricao: string | null;
@@ -249,22 +33,19 @@ export async function getProducts() {
      FROM produto
      INNER JOIN usuario ON usuario.id = produto.vendedor_id
      WHERE produto.status = 'ATIVO'
+       AND produto.condominio_id = $condominioId
      ORDER BY produto.id`
   );
 }
 
-
-export async function createOrder(params: {
-  compradorId: number;
-  condominioId: number;
-  janelaHorario: string;
-  itens: {
-    produtoId: number;
-    quantidade: number;
-    precoUnitario: number;
-  }[];
-}): Promise<number> {
-  const database = await getDatabase();
+export async function createOrder(
+  session: Session,
+  params: {
+    janelaHorario: string;
+    itens: { produtoId: number; quantidade: number; precoUnitario: number }[];
+  }
+): Promise<number> {
+  const tenant = forTenant(session);
 
   if (params.itens.length === 0) {
     throw new Error('O pedido precisa ter pelo menos um produto.');
@@ -272,76 +53,62 @@ export async function createOrder(params: {
 
   let pedidoId = 0;
 
-  await database.withTransactionAsync(async () => {
-    const result = await database.runAsync(
+  await tenant.transaction(async () => {
+    const result = await tenant.run(
       `INSERT INTO pedido
         (condominio_id, comprador_id, janela_horario, status_entrega, data_pedido)
-       VALUES (?, ?, ?, ?, ?)`,
-      params.condominioId,
-      params.compradorId,
-      params.janelaHorario,
-      'PENDENTE',
-      new Date().toISOString()
+       VALUES ($condominioId, $compradorId, $janelaHorario, 'PENDENTE', $dataPedido)`,
+      {
+        $compradorId: tenant.usuarioId,
+        $janelaHorario: params.janelaHorario,
+        $dataPedido: new Date().toISOString(),
+      }
     );
 
     pedidoId = result.lastInsertRowId;
 
     for (const item of params.itens) {
-      await database.runAsync(
-        `INSERT INTO item_pedido
-          (pedido_id, produto_id, quantidade, preco_unitario)
-         VALUES (?, ?, ?, ?)`,
-        pedidoId,
-        item.produtoId,
-        item.quantidade,
-        item.precoUnitario
+      // INSERT ... SELECT instead of VALUES: the row only exists if the
+      // product is from this condominium, so an id from another building
+      // cannot be slipped into a basket.
+      const inserido = await tenant.run(
+        `INSERT INTO item_pedido (pedido_id, produto_id, quantidade, preco_unitario)
+         SELECT $pedidoId, produto.id, $quantidade, $precoUnitario
+         FROM produto
+         WHERE produto.id = $produtoId
+           AND produto.condominio_id = $condominioId`,
+        {
+          $pedidoId: pedidoId,
+          $produtoId: item.produtoId,
+          $quantidade: item.quantidade,
+          $precoUnitario: item.precoUnitario,
+        }
       );
+
+      if (inserido.changes === 0) {
+        throw new Error('Esse produto não é do seu condomínio.');
+      }
     }
   });
 
   return pedidoId;
 }
 
+export async function getOrders(session: Session): Promise<
+  {
+    id: number;
+    seller: string;
+    sellerId: number;
+    product: string;
+    price: number;
+    image: string;
+    status: string;
+    orderedAt: string;
+  }[]
+> {
+  const tenant = forTenant(session);
 
-export async function getDemoOrderIds(): Promise<{
-  compradorId: number;
-  condominioId: number;
-}> {
-  const database = await getDatabase();
-
-  const comprador = await database.getFirstAsync<{ id: number }>(
-    'SELECT id FROM usuario WHERE email = ?',
-    'caio@email.com'
-  );
-
-  const condominio = await database.getFirstAsync<{ id: number }>(
-    'SELECT id FROM condominio WHERE nome = ?',
-    'Condomínio Porta a Porta'
-  );
-
-  if (!comprador || !condominio) {
-    throw new Error('Comprador ou condomínio não encontrado no banco de dados.');
-  }
-
-  return {
-    compradorId: comprador.id,
-    condominioId: condominio.id,
-  };
-}
-
-export async function getOrders(compradorId: number): Promise<{
-  id: number;
-  seller: string;
-  sellerId: number;
-  product: string;
-  price: number;
-  image: string;
-  status: string;
-  orderedAt: string;
-}[]> {
-  const database = await getDatabase();
-
-  const orders = await database.getAllAsync<{
+  const orders = await tenant.all<{
     id: number;
     seller: string;
     sellerId: number;
@@ -367,64 +134,58 @@ export async function getOrders(compradorId: number): Promise<{
        ON produto.id = item_pedido.produto_id
      INNER JOIN usuario
        ON usuario.id = produto.vendedor_id
-     WHERE pedido.comprador_id = ?
+     WHERE pedido.comprador_id = $compradorId
+       AND pedido.condominio_id = $condominioId
      GROUP BY pedido.id
      ORDER BY pedido.id DESC`,
-    compradorId
+    { $compradorId: tenant.usuarioId }
   );
 
-return orders.map((order) => ({
-  ...order,
-  image: order.image ?? '',
-  status:
-    order.status === 'PENDENTE'
-      ? 'Pedido Pendente'
-      : order.status === 'ACEITO'
-      ? 'Pedido Aceito'
-      : order.status === 'EM_PREPARO'
-      ? 'Em preparo'
-      : order.status === 'A_CAMINHO'
-      ? 'A caminho'
-      : order.status === 'FINALIZADO'
-      ? 'Pedido Finalizado'
-      : order.status,
-}));
+  return orders.map((order) => ({
+    ...order,
+    image: order.image ?? '',
+    status:
+      order.status === 'PENDENTE'
+        ? 'Pedido Pendente'
+        : order.status === 'ACEITO'
+        ? 'Pedido Aceito'
+        : order.status === 'EM_PREPARO'
+        ? 'Em preparo'
+        : order.status === 'A_CAMINHO'
+        ? 'A caminho'
+        : order.status === 'FINALIZADO'
+        ? 'Pedido Finalizado'
+        : order.status,
+  }));
 }
 
-
 export async function updateOrderStatus(
+  session: Session,
   pedidoId: number,
-  vendedorId: number,
   status: string
 ): Promise<void> {
-  const database = await getDatabase();
+  const tenant = forTenant(session);
 
-  const statusPermitidos = [
-    'ACEITO',
-    'EM_PREPARO',
-    'A_CAMINHO',
-    'FINALIZADO',
-  ];
+  const statusPermitidos = ['ACEITO', 'EM_PREPARO', 'A_CAMINHO', 'FINALIZADO'];
 
   if (!statusPermitidos.includes(status)) {
     throw new Error('Status do pedido inválido.');
   }
 
-  const result = await database.runAsync(
+  const result = await tenant.run(
     `UPDATE pedido
-     SET status_entrega = ?
-     WHERE id = ?
+     SET status_entrega = $status
+     WHERE id = $pedidoId
+       AND condominio_id = $condominioId
        AND EXISTS (
          SELECT 1
          FROM item_pedido
          INNER JOIN produto
            ON produto.id = item_pedido.produto_id
          WHERE item_pedido.pedido_id = pedido.id
-           AND produto.vendedor_id = ?
+           AND produto.vendedor_id = $vendedorId
        )`,
-    status,
-    pedidoId,
-    vendedorId
+    { $status: status, $pedidoId: pedidoId, $vendedorId: tenant.usuarioId }
   );
 
   if (result.changes === 0) {
@@ -434,146 +195,16 @@ export async function updateOrderStatus(
   }
 }
 
-export async function checkDatabaseTables(): Promise<string[]> {
-  const database = await getDatabase();
-
-  const tables = await database.getAllAsync<{ name: string }>(
-    `SELECT name
-     FROM sqlite_master
-     WHERE type = 'table'
-       AND name NOT LIKE 'sqlite_%'
-     ORDER BY name`
-  );
-
-  return tables.map((table) => table.name);
-}
-
-
-export async function checkDatabaseRelationships(): Promise<
-  Record<string, { from: string; table: string; to: string }[]>
-> {
-  const database = await getDatabase();
-
-  const tables = [
-    'usuario',
-    'produto',
-    'pedido',
-    'item_pedido',
-    'avaliacao',
-    'conversa',
-    'mensagem_chat',
-  ];
-
-  const relationships: Record<
-    string,
-    { from: string; table: string; to: string }[]
-  > = {};
-
-  for (const table of tables) {
-    const rows = await database.getAllAsync<{
-      from: string;
-      table: string;
-      to: string;
-    }>(`PRAGMA foreign_key_list("${table}")`);
-
-    relationships[table] = rows;
-  }
-
-  return relationships;
-}
-
-
-  export async function createProduct(params: {
-    vendedorId: number;
-    condominioId: number;
+export async function createProduct(
+  session: Session,
+  params: {
     titulo: string;
     descricao: string;
     preco: number;
     fotoUrl?: string;
-  }): Promise<number> {
-    const database = await getDatabase();
-
-    if (!params.titulo.trim()) {
-      throw new Error('O nome do produto é obrigatório.');
-    }
-
-    if (!Number.isFinite(params.preco) || params.preco < 0) {
-      throw new Error('Informe um preço válido.');
-    }
-
-    const quantidade = await database.getFirstAsync<{ total: number }>(
-      `SELECT COUNT(*) AS total
-      FROM produto
-      WHERE vendedor_id = ?
-        AND status = 'ATIVO'`,
-      params.vendedorId
-    );
-
-    if ((quantidade?.total ?? 0) >= 15) {
-      throw new Error(
-        'Você atingiu o limite de 15 produtos ativos.'
-      );
-    }
-
-    const result = await database.runAsync(
-      `INSERT INTO produto (
-        vendedor_id,
-        condominio_id,
-        titulo,
-        descricao,
-        preco,
-        foto_url,
-        status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      params.vendedorId,
-      params.condominioId,
-      params.titulo.trim(),
-      params.descricao.trim(),
-      params.preco,
-      params.fotoUrl ?? null,
-      'ATIVO'
-    );
-
-    return result.lastInsertRowId;
   }
-
-
-export async function getProductsBySeller(vendedorId: number) {
-  const database = await getDatabase();
-
-  return database.getAllAsync<{
-    id: number;
-    titulo: string;
-    descricao: string | null;
-    preco: number;
-    foto_url: string | null;
-    status: string;
-    condominio_id: number;
-  }>(
-    `SELECT
-       id,
-       titulo,
-       descricao,
-       preco,
-       foto_url,
-       status,
-       condominio_id
-     FROM produto
-     WHERE vendedor_id = ?
-     ORDER BY id DESC`,
-    vendedorId
-  );
-}
-
-export async function updateProduct(params: {
-  produtoId: number;
-  vendedorId: number;
-  titulo: string;
-  descricao: string;
-  preco: number;
-  fotoUrl?: string;
-}): Promise<void> {
-  const database = await getDatabase();
+): Promise<number> {
+  const tenant = forTenant(session);
 
   if (!params.titulo.trim()) {
     throw new Error('O nome do produto é obrigatório.');
@@ -583,20 +214,98 @@ export async function updateProduct(params: {
     throw new Error('Informe um preço válido.');
   }
 
-  const result = await database.runAsync(
+  const quantidade = await tenant.first<{ total: number }>(
+    `SELECT COUNT(*) AS total
+     FROM produto
+     WHERE vendedor_id = $vendedorId
+       AND condominio_id = $condominioId
+       AND status = 'ATIVO'`,
+    { $vendedorId: tenant.usuarioId }
+  );
+
+  if ((quantidade?.total ?? 0) >= 15) {
+    throw new Error('Você atingiu o limite de 15 produtos ativos.');
+  }
+
+  const result = await tenant.run(
+    `INSERT INTO produto
+       (vendedor_id, condominio_id, titulo, descricao, preco, foto_url, status)
+     VALUES ($vendedorId, $condominioId, $titulo, $descricao, $preco, $fotoUrl, 'ATIVO')`,
+    {
+      $vendedorId: tenant.usuarioId,
+      $titulo: params.titulo.trim(),
+      $descricao: params.descricao.trim(),
+      $preco: params.preco,
+      $fotoUrl: params.fotoUrl ?? null,
+    }
+  );
+
+  return result.lastInsertRowId;
+}
+
+export async function getProductsBySeller(
+  session: Session,
+  vendedorId: number
+) {
+  const tenant = forTenant(session);
+
+  await requireMember(tenant, vendedorId, 'vendedor');
+
+  return tenant.all<{
+    id: number;
+    titulo: string;
+    descricao: string | null;
+    preco: number;
+    foto_url: string | null;
+    status: string;
+    condominio_id: number;
+  }>(
+    `SELECT id, titulo, descricao, preco, foto_url, status, condominio_id
+     FROM produto
+     WHERE vendedor_id = $vendedorId
+       AND condominio_id = $condominioId
+     ORDER BY id DESC`,
+    { $vendedorId: vendedorId }
+  );
+}
+
+export async function updateProduct(
+  session: Session,
+  params: {
+    produtoId: number;
+    titulo: string;
+    descricao: string;
+    preco: number;
+    fotoUrl?: string;
+  }
+): Promise<void> {
+  const tenant = forTenant(session);
+
+  if (!params.titulo.trim()) {
+    throw new Error('O nome do produto é obrigatório.');
+  }
+
+  if (!Number.isFinite(params.preco) || params.preco < 0) {
+    throw new Error('Informe um preço válido.');
+  }
+
+  const result = await tenant.run(
     `UPDATE produto
-     SET titulo = ?,
-         descricao = ?,
-         preco = ?,
-         foto_url = ?
-     WHERE id = ?
-       AND vendedor_id = ?`,
-    params.titulo.trim(),
-    params.descricao.trim(),
-    params.preco,
-    params.fotoUrl ?? null,
-    params.produtoId,
-    params.vendedorId
+     SET titulo = $titulo,
+         descricao = $descricao,
+         preco = $preco,
+         foto_url = $fotoUrl
+     WHERE id = $produtoId
+       AND vendedor_id = $vendedorId
+       AND condominio_id = $condominioId`,
+    {
+      $titulo: params.titulo.trim(),
+      $descricao: params.descricao.trim(),
+      $preco: params.preco,
+      $fotoUrl: params.fotoUrl ?? null,
+      $produtoId: params.produtoId,
+      $vendedorId: tenant.usuarioId,
+    }
   );
 
   if (result.changes === 0) {
@@ -607,19 +316,19 @@ export async function updateProduct(params: {
 }
 
 export async function deactivateProduct(
-  produtoId: number,
-  vendedorId: number
+  session: Session,
+  produtoId: number
 ): Promise<void> {
-  const database = await getDatabase();
+  const tenant = forTenant(session);
 
-  const result = await database.runAsync(
+  const result = await tenant.run(
     `UPDATE produto
      SET status = 'INATIVO'
-     WHERE id = ?
-       AND vendedor_id = ?
+     WHERE id = $produtoId
+       AND vendedor_id = $vendedorId
+       AND condominio_id = $condominioId
        AND status = 'ATIVO'`,
-    produtoId,
-    vendedorId
+    { $produtoId: produtoId, $vendedorId: tenant.usuarioId }
   );
 
   if (result.changes === 0) {
@@ -629,22 +338,20 @@ export async function deactivateProduct(
   }
 }
 
-
-
 export async function reactivateProduct(
-  produtoId: number,
-  vendedorId: number
+  session: Session,
+  produtoId: number
 ): Promise<void> {
-  const database = await getDatabase();
+  const tenant = forTenant(session);
 
-  const produto = await database.getFirstAsync<{ id: number }>(
+  const produto = await tenant.first<{ id: number }>(
     `SELECT id
      FROM produto
-     WHERE id = ?
-       AND vendedor_id = ?
+     WHERE id = $produtoId
+       AND vendedor_id = $vendedorId
+       AND condominio_id = $condominioId
        AND status = 'INATIVO'`,
-    produtoId,
-    vendedorId
+    { $produtoId: produtoId, $vendedorId: tenant.usuarioId }
   );
 
   if (!produto) {
@@ -653,36 +360,34 @@ export async function reactivateProduct(
     );
   }
 
-  const quantidade = await database.getFirstAsync<{ total: number }>(
+  const quantidade = await tenant.first<{ total: number }>(
     `SELECT COUNT(*) AS total
      FROM produto
-     WHERE vendedor_id = ?
+     WHERE vendedor_id = $vendedorId
+       AND condominio_id = $condominioId
        AND status = 'ATIVO'`,
-    vendedorId
+    { $vendedorId: tenant.usuarioId }
   );
 
   if ((quantidade?.total ?? 0) >= 15) {
-    throw new Error(
-      'Você atingiu o limite de 15 produtos ativos.'
-    );
+    throw new Error('Você atingiu o limite de 15 produtos ativos.');
   }
 
-  await database.runAsync(
+  await tenant.run(
     `UPDATE produto
      SET status = 'ATIVO'
-     WHERE id = ?
-       AND vendedor_id = ?
+     WHERE id = $produtoId
+       AND vendedor_id = $vendedorId
+       AND condominio_id = $condominioId
        AND status = 'INATIVO'`,
-    produtoId,
-    vendedorId
+    { $produtoId: produtoId, $vendedorId: tenant.usuarioId }
   );
 }
 
+export async function getOrdersBySeller(session: Session) {
+  const tenant = forTenant(session);
 
-export async function getOrdersBySeller(vendedorId: number) {
-  const database = await getDatabase();
-
-  return database.getAllAsync<{
+  return tenant.all<{
     id: number;
     comprador_id: number;
     nome_comprador: string;
@@ -708,23 +413,24 @@ export async function getOrdersBySeller(vendedorId: number) {
        ON produto.id = item_pedido.produto_id
      INNER JOIN usuario
        ON usuario.id = pedido.comprador_id
-     WHERE produto.vendedor_id = ?
+     WHERE produto.vendedor_id = $vendedorId
+       AND pedido.condominio_id = $condominioId
      GROUP BY pedido.id
      ORDER BY pedido.id DESC`,
-    vendedorId
+    { $vendedorId: tenant.usuarioId }
   );
 }
 
-
-
-export async function createReview(params: {
-  pedidoId: number;
-  compradorId: number;
-  vendedorId: number;
-  nota: number;
-  comentario?: string;
-}): Promise<void> {
-  const database = await getDatabase();
+export async function createReview(
+  session: Session,
+  params: {
+    pedidoId: number;
+    vendedorId: number;
+    nota: number;
+    comentario?: string;
+  }
+): Promise<void> {
+  const tenant = forTenant(session);
 
   if (!Number.isInteger(params.nota) || params.nota < 1 || params.nota > 5) {
     throw new Error('A nota deve ser um número inteiro entre 1 e 5.');
@@ -734,18 +440,19 @@ export async function createReview(params: {
     throw new Error('O comentário deve ter no máximo 500 caracteres.');
   }
 
-  const pedido = await database.getFirstAsync<{
+  const pedido = await tenant.first<{
     id: number;
     comprador_id: number;
     status_entrega: string;
   }>(
     `SELECT id, comprador_id, status_entrega
      FROM pedido
-     WHERE id = ?`,
-    params.pedidoId
+     WHERE id = $pedidoId
+       AND condominio_id = $condominioId`,
+    { $pedidoId: params.pedidoId }
   );
 
-  if (!pedido || pedido.comprador_id !== params.compradorId) {
+  if (!pedido || pedido.comprador_id !== tenant.usuarioId) {
     throw new Error(
       'Pedido não encontrado ou você não tem permissão para avaliá-lo.'
     );
@@ -755,59 +462,65 @@ export async function createReview(params: {
     throw new Error('Só é possível avaliar um pedido finalizado.');
   }
 
-  const vendedorDoPedido = await database.getFirstAsync<{ id: number }>(
+  const vendedorDoPedido = await tenant.first<{ id: number }>(
     `SELECT produto.vendedor_id AS id
      FROM item_pedido
      INNER JOIN produto
        ON produto.id = item_pedido.produto_id
-     WHERE item_pedido.pedido_id = ?
-       AND produto.vendedor_id = ?
+     WHERE item_pedido.pedido_id = $pedidoId
+       AND produto.vendedor_id = $vendedorId
+       AND produto.condominio_id = $condominioId
      LIMIT 1`,
-    params.pedidoId,
-    params.vendedorId
+    { $pedidoId: params.pedidoId, $vendedorId: params.vendedorId }
   );
 
   if (!vendedorDoPedido) {
     throw new Error('Esse vendedor não possui produtos nesse pedido.');
   }
 
-  const avaliacaoExistente = await database.getFirstAsync<{ id: number }>(
-    `SELECT id
+  const avaliacaoExistente = await tenant.first<{ id: number }>(
+    `SELECT avaliacao.id
      FROM avaliacao
-     WHERE pedido_id = ?
-       AND comprador_id = ?
-       AND vendedor_id = ?`,
-    params.pedidoId,
-    params.compradorId,
-    params.vendedorId
+     INNER JOIN pedido ON pedido.id = avaliacao.pedido_id
+     WHERE avaliacao.pedido_id = $pedidoId
+       AND avaliacao.comprador_id = $compradorId
+       AND avaliacao.vendedor_id = $vendedorId
+       AND pedido.condominio_id = $condominioId`,
+    {
+      $pedidoId: params.pedidoId,
+      $compradorId: tenant.usuarioId,
+      $vendedorId: params.vendedorId,
+    }
   );
 
   if (avaliacaoExistente) {
     throw new Error('Você já avaliou esse vendedor neste pedido.');
   }
 
-  await database.runAsync(
-    `INSERT INTO avaliacao (
-      pedido_id,
-      comprador_id,
-      vendedor_id,
-      nota,
-      comentario,
-      data_avaliacao
-    ) VALUES (?, ?, ?, ?, ?, ?)`,
-    params.pedidoId,
-    params.compradorId,
-    params.vendedorId,
-    params.nota,
-    params.comentario?.trim() || null,
-    new Date().toISOString()
+  await tenant.run(
+    `INSERT INTO avaliacao
+       (pedido_id, comprador_id, vendedor_id, nota, comentario, data_avaliacao)
+     SELECT $pedidoId, $compradorId, $vendedorId, $nota, $comentario, $dataAvaliacao
+     FROM pedido
+     WHERE pedido.id = $pedidoId
+       AND pedido.condominio_id = $condominioId`,
+    {
+      $pedidoId: params.pedidoId,
+      $compradorId: tenant.usuarioId,
+      $vendedorId: params.vendedorId,
+      $nota: params.nota,
+      $comentario: params.comentario?.trim() || null,
+      $dataAvaliacao: new Date().toISOString(),
+    }
   );
 }
 
-export async function getReviewsBySeller(vendedorId: number) {
-  const database = await getDatabase();
+export async function getReviewsBySeller(session: Session, vendedorId: number) {
+  const tenant = forTenant(session);
 
-  return database.getAllAsync<{
+  await requireMember(tenant, vendedorId, 'vendedor');
+
+  return tenant.all<{
     id: number;
     pedido_id: number;
     comprador_id: number;
@@ -827,29 +540,35 @@ export async function getReviewsBySeller(vendedorId: number) {
      FROM avaliacao
      INNER JOIN usuario
        ON usuario.id = avaliacao.comprador_id
-     WHERE avaliacao.vendedor_id = ?
+     INNER JOIN pedido
+       ON pedido.id = avaliacao.pedido_id
+     WHERE avaliacao.vendedor_id = $vendedorId
+       AND pedido.condominio_id = $condominioId
      ORDER BY avaliacao.id DESC`,
-    vendedorId
+    { $vendedorId: vendedorId }
   );
 }
 
+export async function getSellerRating(
+  session: Session,
+  vendedorId: number
+): Promise<{ media: number; totalAvaliacoes: number }> {
+  const tenant = forTenant(session);
 
-export async function getSellerRating(vendedorId: number): Promise<{
-  media: number;
-  totalAvaliacoes: number;
-}> {
-  const database = await getDatabase();
+  await requireMember(tenant, vendedorId, 'vendedor');
 
-  const result = await database.getFirstAsync<{
+  const result = await tenant.first<{
     media: number | null;
     totalAvaliacoes: number;
   }>(
     `SELECT
-       ROUND(AVG(nota), 1) AS media,
+       ROUND(AVG(avaliacao.nota), 1) AS media,
        COUNT(*) AS totalAvaliacoes
      FROM avaliacao
-     WHERE vendedor_id = ?`,
-    vendedorId
+     INNER JOIN pedido ON pedido.id = avaliacao.pedido_id
+     WHERE avaliacao.vendedor_id = $vendedorId
+       AND pedido.condominio_id = $condominioId`,
+    { $vendedorId: vendedorId }
   );
 
   return {
@@ -858,11 +577,10 @@ export async function getSellerRating(vendedorId: number): Promise<{
   };
 }
 
+export async function getOrderDetails(session: Session, pedidoId: number) {
+  const tenant = forTenant(session);
 
-export async function getOrderDetails(pedidoId: number) {
-  const database = await getDatabase();
-
-  return database.getAllAsync<{
+  return tenant.all<{
     produto_id: number;
     titulo: string;
     quantidade: number;
@@ -884,26 +602,28 @@ export async function getOrderDetails(pedidoId: number) {
        ON produto.id = item_pedido.produto_id
      INNER JOIN usuario
        ON usuario.id = produto.vendedor_id
-     WHERE item_pedido.pedido_id = ?
+     INNER JOIN pedido
+       ON pedido.id = item_pedido.pedido_id
+     WHERE item_pedido.pedido_id = $pedidoId
+       AND pedido.condominio_id = $condominioId
      ORDER BY item_pedido.id ASC`,
-    pedidoId
+    { $pedidoId: pedidoId }
   );
 }
 
-
 export async function getOrderDetailsForBuyer(
-  pedidoId: number,
-  compradorId: number
+  session: Session,
+  pedidoId: number
 ) {
-  const database = await getDatabase();
+  const tenant = forTenant(session);
 
-  const pedido = await database.getFirstAsync<{ id: number }>(
+  const pedido = await tenant.first<{ id: number }>(
     `SELECT id
      FROM pedido
-     WHERE id = ?
-       AND comprador_id = ?`,
-    pedidoId,
-    compradorId
+     WHERE id = $pedidoId
+       AND comprador_id = $compradorId
+       AND condominio_id = $condominioId`,
+    { $pedidoId: pedidoId, $compradorId: tenant.usuarioId }
   );
 
   if (!pedido) {
@@ -912,18 +632,16 @@ export async function getOrderDetailsForBuyer(
     );
   }
 
-  return getOrderDetails(pedidoId);
+  return getOrderDetails(session, pedidoId);
 }
 
-
-
-export async function getSellerSalesSummary(vendedorId: number): Promise<{
+export async function getSellerSalesSummary(session: Session): Promise<{
   totalPedidos: number;
   faturamentoTotal: number;
 }> {
-  const database = await getDatabase();
+  const tenant = forTenant(session);
 
-  const result = await database.getFirstAsync<{
+  const result = await tenant.first<{
     totalPedidos: number;
     faturamentoTotal: number;
   }>(
@@ -938,9 +656,10 @@ export async function getSellerSalesSummary(vendedorId: number): Promise<{
        ON item_pedido.pedido_id = pedido.id
      INNER JOIN produto
        ON produto.id = item_pedido.produto_id
-     WHERE produto.vendedor_id = ?
+     WHERE produto.vendedor_id = $vendedorId
+       AND pedido.condominio_id = $condominioId
        AND pedido.status_entrega = 'FINALIZADO'`,
-    vendedorId
+    { $vendedorId: tenant.usuarioId }
   );
 
   return {
@@ -950,16 +669,13 @@ export async function getSellerSalesSummary(vendedorId: number): Promise<{
 }
 
 export async function getSellerSalesByPeriod(
-  vendedorId: number,
+  session: Session,
   inicio: string,
   fim: string
-): Promise<{
-  totalPedidos: number;
-  faturamentoTotal: number;
-}> {
-  const database = await getDatabase();
+): Promise<{ totalPedidos: number; faturamentoTotal: number }> {
+  const tenant = forTenant(session);
 
-  const result = await database.getFirstAsync<{
+  const result = await tenant.first<{
     totalPedidos: number;
     faturamentoTotal: number;
   }>(
@@ -974,13 +690,12 @@ export async function getSellerSalesByPeriod(
        ON item_pedido.pedido_id = pedido.id
      INNER JOIN produto
        ON produto.id = item_pedido.produto_id
-     WHERE produto.vendedor_id = ?
+     WHERE produto.vendedor_id = $vendedorId
+       AND pedido.condominio_id = $condominioId
        AND pedido.status_entrega = 'FINALIZADO'
-       AND pedido.data_pedido >= ?
-       AND pedido.data_pedido < ?`,
-    vendedorId,
-    inicio,
-    fim
+       AND pedido.data_pedido >= $inicio
+       AND pedido.data_pedido < $fim`,
+    { $vendedorId: tenant.usuarioId, $inicio: inicio, $fim: fim }
   );
 
   return {
@@ -989,12 +704,11 @@ export async function getSellerSalesByPeriod(
   };
 }
 
-
 export async function getSellerOrdersByStatus(
-  vendedorId: number,
+  session: Session,
   status: string
 ) {
-  const database = await getDatabase();
+  const tenant = forTenant(session);
 
   const statusPermitidos = [
     'PENDENTE',
@@ -1008,7 +722,7 @@ export async function getSellerOrdersByStatus(
     throw new Error('Status do pedido inválido.');
   }
 
-  return database.getAllAsync<{
+  return tenant.all<{
     id: number;
     comprador_id: number;
     nome_comprador: string;
@@ -1034,57 +748,63 @@ export async function getSellerOrdersByStatus(
        ON produto.id = item_pedido.produto_id
      INNER JOIN usuario
        ON usuario.id = pedido.comprador_id
-     WHERE produto.vendedor_id = ?
-       AND pedido.status_entrega = ?
+     WHERE produto.vendedor_id = $vendedorId
+       AND pedido.condominio_id = $condominioId
+       AND pedido.status_entrega = $status
      GROUP BY pedido.id
      ORDER BY pedido.id DESC`,
-    vendedorId,
-    status
+    { $vendedorId: tenant.usuarioId, $status: status }
   );
 }
 
-export async function createConversation(pedidoId: number): Promise<number> {
-  const database = await getDatabase();
+export async function createConversation(
+  session: Session,
+  pedidoId: number
+): Promise<number> {
+  const tenant = forTenant(session);
 
-  const pedido = await database.getFirstAsync<{ id: number }>(
+  const pedido = await tenant.first<{ id: number }>(
     `SELECT id
      FROM pedido
-     WHERE id = ?`,
-    pedidoId
+     WHERE id = $pedidoId
+       AND condominio_id = $condominioId`,
+    { $pedidoId: pedidoId }
   );
 
   if (!pedido) {
     throw new Error('Pedido não encontrado.');
   }
 
-  const conversaExistente = await database.getFirstAsync<{ id: number }>(
-    `SELECT id
+  const conversaExistente = await tenant.first<{ id: number }>(
+    `SELECT conversa.id
      FROM conversa
-     WHERE pedido_id = ?`,
-    pedidoId
+     INNER JOIN pedido ON pedido.id = conversa.pedido_id
+     WHERE conversa.pedido_id = $pedidoId
+       AND pedido.condominio_id = $condominioId`,
+    { $pedidoId: pedidoId }
   );
 
   if (conversaExistente) {
     return conversaExistente.id;
   }
 
-  const result = await database.runAsync(
+  const result = await tenant.run(
     `INSERT INTO conversa (pedido_id, status)
-     VALUES (?, ?)`,
-    pedidoId,
-    'ATIVA'
+     SELECT pedido.id, 'ATIVA'
+     FROM pedido
+     WHERE pedido.id = $pedidoId
+       AND pedido.condominio_id = $condominioId`,
+    { $pedidoId: pedidoId }
   );
 
   return result.lastInsertRowId;
 }
 
-
-export async function sendMessage(params: {
-  pedidoId: number;
-  remetenteId: number;
-  texto: string;
-}): Promise<number> {
-  const database = await getDatabase();
+export async function sendMessage(
+  session: Session,
+  params: { pedidoId: number; texto: string }
+): Promise<number> {
+  const tenant = forTenant(session);
 
   const texto = params.texto.trim();
 
@@ -1096,24 +816,23 @@ export async function sendMessage(params: {
     throw new Error('A mensagem deve ter no máximo 2000 caracteres.');
   }
 
-  const pedido = await database.getFirstAsync<{ id: number }>(
+  const pedido = await tenant.first<{ id: number }>(
     `SELECT id
      FROM pedido
-     WHERE id = ?
+     WHERE id = $pedidoId
+       AND condominio_id = $condominioId
        AND (
-         comprador_id = ?
+         comprador_id = $remetenteId
          OR EXISTS (
            SELECT 1
            FROM item_pedido
            INNER JOIN produto
              ON produto.id = item_pedido.produto_id
            WHERE item_pedido.pedido_id = pedido.id
-             AND produto.vendedor_id = ?
+             AND produto.vendedor_id = $remetenteId
          )
        )`,
-    params.pedidoId,
-    params.remetenteId,
-    params.remetenteId
+    { $pedidoId: params.pedidoId, $remetenteId: tenant.usuarioId }
   );
 
   if (!pedido) {
@@ -1122,40 +841,42 @@ export async function sendMessage(params: {
     );
   }
 
-  const conversaId = await createConversation(params.pedidoId);
+  const conversaId = await createConversation(session, params.pedidoId);
 
-  const conversa = await database.getFirstAsync<{ status: string }>(
-    `SELECT status
+  const conversa = await tenant.first<{ status: string }>(
+    `SELECT conversa.status
      FROM conversa
-     WHERE id = ?`,
-    conversaId
+     INNER JOIN pedido ON pedido.id = conversa.pedido_id
+     WHERE conversa.id = $conversaId
+       AND pedido.condominio_id = $condominioId`,
+    { $conversaId: conversaId }
   );
 
   if (!conversa || conversa.status !== 'ATIVA') {
     throw new Error('Esta conversa está encerrada.');
   }
 
-  const result = await database.runAsync(
-    `INSERT INTO mensagem_chat (
-      pedido_id,
-      remetente_id,
-      texto_mensagem,
-      data_envio
-    ) VALUES (?, ?, ?, ?)`,
-    params.pedidoId,
-    params.remetenteId,
-    texto,
-    new Date().toISOString()
+  const result = await tenant.run(
+    `INSERT INTO mensagem_chat (pedido_id, remetente_id, texto_mensagem, data_envio)
+     SELECT pedido.id, $remetenteId, $texto, $dataEnvio
+     FROM pedido
+     WHERE pedido.id = $pedidoId
+       AND pedido.condominio_id = $condominioId`,
+    {
+      $pedidoId: params.pedidoId,
+      $remetenteId: tenant.usuarioId,
+      $texto: texto,
+      $dataEnvio: new Date().toISOString(),
+    }
   );
 
   return result.lastInsertRowId;
 }
 
+export async function getMessagesByOrder(session: Session, pedidoId: number) {
+  const tenant = forTenant(session);
 
-export async function getMessagesByOrder(pedidoId: number) {
-  const database = await getDatabase();
-
-  return database.getAllAsync<{
+  return tenant.all<{
     id: number;
     pedido_id: number;
     remetente_id: number;
@@ -1173,64 +894,63 @@ export async function getMessagesByOrder(pedidoId: number) {
      FROM mensagem_chat
      INNER JOIN usuario
        ON usuario.id = mensagem_chat.remetente_id
-     WHERE mensagem_chat.pedido_id = ?
+     INNER JOIN pedido
+       ON pedido.id = mensagem_chat.pedido_id
+     WHERE mensagem_chat.pedido_id = $pedidoId
+       AND pedido.condominio_id = $condominioId
      ORDER BY mensagem_chat.id ASC`,
-    pedidoId
+    { $pedidoId: pedidoId }
   );
 }
 
-
 export async function updateConversationStatus(
+  session: Session,
   pedidoId: number,
   status: 'ATIVA' | 'ENCERRADA'
 ): Promise<void> {
-  const database = await getDatabase();
+  const tenant = forTenant(session);
 
-  const conversa = await database.getFirstAsync<{ id: number }>(
-    `SELECT id
-     FROM conversa
-     WHERE pedido_id = ?`,
-    pedidoId
+  const result = await tenant.run(
+    `UPDATE conversa
+     SET status = $status
+     WHERE pedido_id IN (
+       SELECT id FROM pedido
+       WHERE id = $pedidoId
+         AND condominio_id = $condominioId
+     )`,
+    { $status: status, $pedidoId: pedidoId }
   );
 
-  if (!conversa) {
+  if (result.changes === 0) {
     throw new Error('Conversa não encontrada.');
   }
-
-  await database.runAsync(
-    `UPDATE conversa
-     SET status = ?
-     WHERE pedido_id = ?`,
-    status,
-    pedidoId
-  );
 }
 
-
+// The participant is always whoever is logged in: the chat used to be told who
+// was reading, which is how every message went out as the buyer (defect D5).
 export async function getMessagesByOrderForParticipant(
-  pedidoId: number,
-  usuarioId: number
+  session: Session,
+  pedidoId: number
 ) {
-  const database = await getDatabase();
+  const tenant = forTenant(session);
 
-  const participante = await database.getFirstAsync<{ id: number }>(
+  const participante = await tenant.first<{ id: number }>(
     `SELECT pedido.id
      FROM pedido
-     WHERE pedido.id = ?
+     WHERE pedido.id = $pedidoId
+       AND pedido.condominio_id = $condominioId
        AND (
-         pedido.comprador_id = ?
+         pedido.comprador_id = $usuarioId
          OR EXISTS (
            SELECT 1
            FROM item_pedido
            INNER JOIN produto
              ON produto.id = item_pedido.produto_id
            WHERE item_pedido.pedido_id = pedido.id
-             AND produto.vendedor_id = ?
+             AND produto.vendedor_id = $usuarioId
          )
        )`,
-    pedidoId,
-    usuarioId,
-    usuarioId
+    { $pedidoId: pedidoId, $usuarioId: tenant.usuarioId }
   );
 
   if (!participante) {
@@ -1239,18 +959,19 @@ export async function getMessagesByOrderForParticipant(
     );
   }
 
-  return getMessagesByOrder(pedidoId);
+  return getMessagesByOrder(session, pedidoId);
 }
 
-export async function getUserProfile(usuarioId: number) {
-  const database = await getDatabase();
+export async function getUserProfile(session: Session) {
+  const tenant = forTenant(session);
 
-  const usuario = await database.getFirstAsync<{
+  const usuario = await tenant.first<{
     id: number;
     nome: string;
     email: string;
     bloco_unidade: string;
     tipo_usuario: string;
+    status: string;
     condominio_id: number;
     nome_condominio: string;
   }>(
@@ -1260,13 +981,15 @@ export async function getUserProfile(usuarioId: number) {
        usuario.email,
        usuario.bloco_unidade,
        usuario.tipo_usuario,
+       usuario.status,
        usuario.condominio_id,
        condominio.nome AS nome_condominio
      FROM usuario
      INNER JOIN condominio
        ON condominio.id = usuario.condominio_id
-     WHERE usuario.id = ?`,
-    usuarioId
+     WHERE usuario.id = $usuarioId
+       AND usuario.condominio_id = $condominioId`,
+    { $usuarioId: tenant.usuarioId }
   );
 
   if (!usuario) {
@@ -1276,22 +999,17 @@ export async function getUserProfile(usuarioId: number) {
   return usuario;
 }
 
+export async function getCondominium(session: Session) {
+  const tenant = forTenant(session);
 
-export async function getCondominium(condominioId: number) {
-  const database = await getDatabase();
-
-  const condominio = await database.getFirstAsync<{
+  const condominio = await tenant.first<{
     id: number;
     nome: string;
     endereco: string;
   }>(
-    `SELECT
-       id,
-       nome,
-       endereco
+    `SELECT id, nome, endereco
      FROM condominio
-     WHERE id = ?`,
-    condominioId
+     WHERE id = $condominioId`
   );
 
   if (!condominio) {
@@ -1301,42 +1019,23 @@ export async function getCondominium(condominioId: number) {
   return condominio;
 }
 
-
-export async function getDemoSellerId(): Promise<number> {
-  const database = await getDatabase();
-
-  const vendedor = await database.getFirstAsync<{ id: number }>(
-    `SELECT id
-     FROM usuario
-     WHERE email = ?`,
-    'roberta@email.com'
-  );
-
-  if (!vendedor) {
-    throw new Error(
-      'Vendedor de demonstração não encontrado. Verifique se o banco foi inicializado.'
-    );
-  }
-
-  return vendedor.id;
-}
-
-
 export async function getSellerRecentSales(
-  vendedorId: number,
+  session: Session,
   limite: number = 5
-): Promise<{
-  pedidoId: number;
-  comprador: string;
-  produtos: string;
-  total: number;
-  dataPedido: string;
-  status: string;
-  imagem: string | null;
-}[]> {
-  const database = await getDatabase();
+): Promise<
+  {
+    pedidoId: number;
+    comprador: string;
+    produtos: string;
+    total: number;
+    dataPedido: string;
+    status: string;
+    imagem: string | null;
+  }[]
+> {
+  const tenant = forTenant(session);
 
-  return await database.getAllAsync<{
+  return tenant.all<{
     pedidoId: number;
     comprador: string;
     produtos: string;
@@ -1360,7 +1059,8 @@ export async function getSellerRecentSales(
        ON item_pedido.pedido_id = pedido.id
      INNER JOIN produto
        ON produto.id = item_pedido.produto_id
-     WHERE produto.vendedor_id = ?
+     WHERE produto.vendedor_id = $vendedorId
+       AND pedido.condominio_id = $condominioId
        AND pedido.status_entrega != 'CANCELADO'
      GROUP BY
        pedido.id,
@@ -1368,27 +1068,18 @@ export async function getSellerRecentSales(
        pedido.data_pedido,
        pedido.status_entrega
      ORDER BY pedido.data_pedido DESC
-     LIMIT ?`,
-    vendedorId,
-    Math.max(1, Math.floor(limite))
+     LIMIT $limite`,
+    { $vendedorId: tenant.usuarioId, $limite: Math.max(1, Math.floor(limite)) }
   );
 }
 
-
-
 export async function getSellerMonthlySales(
-  vendedorId: number,
+  session: Session,
   ano: number
 ): Promise<{ mes: number; faturamento: number }[]> {
-  const database = await getDatabase();
+  const tenant = forTenant(session);
 
-  const inicio = `${ano}-01-01T03:00:00.000Z`;
-  const fim = `${ano + 1}-01-01T03:00:00.000Z`;
-
-  const resultado = await database.getAllAsync<{
-    mes: number;
-    faturamento: number;
-  }>(
+  return tenant.all<{ mes: number; faturamento: number }>(
     `SELECT
        CAST(strftime('%m', pedido.data_pedido) AS INTEGER) AS mes,
        SUM(item_pedido.quantidade * item_pedido.preco_unitario) AS faturamento
@@ -1397,17 +1088,140 @@ export async function getSellerMonthlySales(
        ON item_pedido.pedido_id = pedido.id
      INNER JOIN produto
        ON produto.id = item_pedido.produto_id
-     WHERE produto.vendedor_id = ?
+     WHERE produto.vendedor_id = $vendedorId
+       AND pedido.condominio_id = $condominioId
        AND pedido.status_entrega = 'FINALIZADO'
-       AND pedido.data_pedido >= ?
-       AND pedido.data_pedido < ?
+       AND pedido.data_pedido >= $inicio
+       AND pedido.data_pedido < $fim
      GROUP BY strftime('%m', pedido.data_pedido)
      ORDER BY mes`,
-    vendedorId,
-    inicio,
-    fim
+    {
+      $vendedorId: tenant.usuarioId,
+      $inicio: `${ano}-01-01T03:00:00.000Z`,
+      $fim: `${ano + 1}-01-01T03:00:00.000Z`,
+    }
+  );
+}
+
+// ─── Síndico: moradores e convites (P1 item 4.5) ────────────────────────────
+
+export type Resident = {
+  id: number;
+  nome: string;
+  bloco_unidade: string;
+  email: string;
+  tipo_usuario: string;
+  status: UserStatus;
+};
+
+export async function getResidents(
+  session: Session,
+  status: UserStatus
+): Promise<Resident[]> {
+  const tenant = forTenant(session);
+
+  await requireSindico(tenant);
+
+  return tenant.all<Resident>(
+    `SELECT id, nome, bloco_unidade, email, tipo_usuario, status
+     FROM usuario
+     WHERE condominio_id = $condominioId
+       AND status = $status
+     ORDER BY nome`,
+    { $status: status }
+  );
+}
+
+export async function setResidentStatus(
+  session: Session,
+  usuarioId: number,
+  status: Extract<UserStatus, 'CONFIRMADO' | 'RECUSADO'>
+): Promise<void> {
+  const tenant = forTenant(session);
+
+  await requireSindico(tenant);
+
+  if (usuarioId === tenant.usuarioId) {
+    throw new Error('O síndico não pode mudar o próprio acesso.');
+  }
+
+  const result = await tenant.run(
+    `UPDATE usuario
+     SET status = $status
+     WHERE id = $usuarioId
+       AND condominio_id = $condominioId
+       AND status = 'PENDENTE'`,
+    { $status: status, $usuarioId: usuarioId }
   );
 
+  if (result.changes === 0) {
+    throw new Error('Esse morador não está aguardando confirmação.');
+  }
+}
 
-  return resultado;
+export type ActiveInvite = {
+  id: number;
+  codigo: string;
+  expira_em: string;
+};
+
+export async function getActiveInvite(
+  session: Session
+): Promise<ActiveInvite | null> {
+  const tenant = forTenant(session);
+
+  await requireSindico(tenant);
+
+  return tenant.first<ActiveInvite>(
+    `SELECT id, codigo, expira_em
+     FROM convite
+     WHERE condominio_id = $condominioId
+       AND ativo = 1
+       AND expira_em > $agora
+     ORDER BY id DESC
+     LIMIT 1`,
+    { $agora: new Date().toISOString() }
+  );
+}
+
+const INVITE_DAYS = 30;
+
+export async function createInvite(
+  session: Session,
+  codigo: string
+): Promise<ActiveInvite> {
+  const tenant = forTenant(session);
+
+  await requireSindico(tenant);
+
+  const agora = new Date();
+  const expira = new Date(agora.getTime() + INVITE_DAYS * 24 * 60 * 60 * 1000);
+
+  // One active code per building: a new one retires the previous, so a code
+  // that leaked outside the group stops working the moment the manager
+  // generates another.
+  await tenant.run(
+    `UPDATE convite
+     SET ativo = 0
+     WHERE condominio_id = $condominioId
+       AND ativo = 1`
+  );
+
+  const result = await tenant.run(
+    `INSERT INTO convite
+       (condominio_id, codigo, criado_por, criado_em, expira_em, ativo)
+     VALUES ($condominioId, $codigo, $criadoPor, $criadoEm, $expiraEm, 1)`,
+    {
+      $codigo: codigo,
+      $criadoPor: tenant.usuarioId,
+      $criadoEm: agora.toISOString(),
+      $expiraEm: expira.toISOString(),
+    }
+  );
+
+  return {
+    id: result.lastInsertRowId,
+    codigo,
+    expira_em: expira.toISOString(),
+  };
 }

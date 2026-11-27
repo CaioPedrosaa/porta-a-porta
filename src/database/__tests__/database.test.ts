@@ -5,19 +5,25 @@ jest.mock('expo-sqlite', () => ({
 
 import * as SQLite from 'expo-sqlite';
 import {
-  initializeDatabase,
   getProducts,
-  seedDatabase,
   getSellerSalesSummary,
   getSellerSalesByPeriod,
   getOrders,
 } from '../database';
+import { initializeDatabase, seedDatabase } from '../setup';
+
+import type { Session } from '../session';
+
+// Every repository function is scoped to a session now; these tests still
+// check the SQL each one builds, so the session is the same for all of them.
+const sessao: Session = { usuarioId: 2, condominioId: 1 };
 
 const mockDatabase = {
   execAsync: jest.fn(),
   getFirstAsync: jest.fn(),
   runAsync: jest.fn(),
   getAllAsync: jest.fn(),
+  withTransactionAsync: jest.fn(async (task: () => Promise<void>) => task()),
 };
 
 beforeAll(() => {
@@ -40,7 +46,11 @@ describe('Testes do banco de dados', () => {
 
     expect(mockDatabase.execAsync).toHaveBeenCalled();
 
-    const sql = mockDatabase.execAsync.mock.calls[0][0];
+    // O schema agora nasce da lista de migração, então ele está em um dos
+    // execAsync da inicialização e não necessariamente no primeiro.
+    const sql = mockDatabase.execAsync.mock.calls
+      .map((call) => String(call[0]))
+      .join('\n');
 
     expect(sql).toContain(
       'CREATE TABLE IF NOT EXISTS condominio'
@@ -70,7 +80,7 @@ describe('Testes do banco de dados', () => {
 
     mockDatabase.getAllAsync.mockResolvedValue(produtos);
 
-    const resultado = await getProducts();
+    const resultado = await getProducts(sessao);
 
     expect(resultado).toEqual(produtos);
     expect(mockDatabase.getAllAsync).toHaveBeenCalled();
@@ -111,7 +121,7 @@ test('4. O resumo de vendas conta só pedido FINALIZADO (D4)', async () => {
     faturamentoTotal: 0,
   });
 
-  await getSellerSalesSummary(1);
+  await getSellerSalesSummary(sessao);
 
   const sql = mockDatabase.getFirstAsync.mock.calls[0][0] as string;
 
@@ -126,8 +136,8 @@ test('5. Resumo e receita por período filtram o mesmo status (D4)', async () =>
     faturamentoTotal: 0,
   });
 
-  await getSellerSalesSummary(1);
-  await getSellerSalesByPeriod(1, '2026-11-01T03:00:00.000Z', '2026-12-01T03:00:00.000Z');
+  await getSellerSalesSummary(sessao);
+  await getSellerSalesByPeriod(sessao, '2026-11-01T03:00:00.000Z', '2026-12-01T03:00:00.000Z');
 
   const [resumoSql, periodoSql] = mockDatabase.getFirstAsync.mock.calls.map(
     (call) => call[0] as string
@@ -142,7 +152,7 @@ test('5. Resumo e receita por período filtram o mesmo status (D4)', async () =>
 test('6. getOrders devolve data do pedido e vendedor (D7, D8)', async () => {
   mockDatabase.getAllAsync.mockResolvedValue([]);
 
-  await getOrders(2);
+  await getOrders(sessao);
 
   const sql = mockDatabase.getAllAsync.mock.calls[0][0] as string;
 
