@@ -1,10 +1,14 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
+    "strict": true,
+    "types": [
+      "jest",
+      "node",
+      "react"
+    ]
   },
   "exclude": [
-    "node_modules",
-    "src/**/__tests__"
+    "node_modules"
   ]
 }
