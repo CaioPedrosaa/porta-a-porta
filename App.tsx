@@ -18,8 +18,6 @@ import {
   List,
   ListRow,
   Price,
-  Rating,
-  SectionHeader,
   TabBar,
   Text,
   formatBRL,
@@ -28,7 +26,7 @@ import {
 } from './src/components';
 import { radius, spacing, touchTarget, useTheme, weight } from './src/theme';
 import { useAppState } from './src/data/useAppState';
-import { ChatScreen, ConversationScreen, HomeScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, WaitingScreen } from './src/screens';
+import { ChatScreen, ConversationScreen, HomeScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, StoreScreen, WaitingScreen } from './src/screens';
 import type { Product } from './src/data/types';
 
 // Quatro abas fixas, e o carrinho não é uma delas: ele é um destino momentâneo
@@ -155,82 +153,12 @@ export default function App(){
     }
 
     {screen==='store'&&selectedStore&&
-     <View style={{flex:1}}>
-      <ScrollView contentContainerStyle={{paddingBottom:cart.length?96:spacing.xxl}}>
-       {/* A capa é o que faz a loja parecer uma loja e não mais uma lista. Sem
-           foto de fachada no banco, ela é o tom da marca com o ícone da
-           categoria -- o mesmo placeholder tingido do DESIGN.md seção 6. */}
-       <View style={{height:116,backgroundColor:t.brandSoft,alignItems:'center',justifyContent:'center'}}>
-        <Ionicons name="storefront" size={40} color={t.brand as string}/>
-       </View>
-
-       <View style={{paddingHorizontal:spacing.lg,paddingTop:spacing.md,gap:spacing.md}}>
-        <View style={{flexDirection:'row',gap:spacing.md,alignItems:'flex-start'}}>
-         <Avatar size="logo" shape="rounded" icon="storefront"/>
-
-         <View style={{flex:1,minWidth:0,gap:spacing.xs}}>
-          <Text role="store">{selectedStore.name}</Text>
-          <Rating rating={selectedStore.rating} reviews={selectedStore.reviews}/>
-         </View>
-        </View>
-
-        <View style={{flexDirection:'row',gap:spacing.xl,paddingTop:spacing.md,borderTopWidth:hairlineWidth,borderTopColor:t.colors.line as string}}>
-         <View style={{gap:1}}>
-          <Text role="meta">Unidade</Text>
-          <Text role="item">{selectedStore.unit}</Text>
-         </View>
-         <View style={{gap:1}}>
-          <Text role="meta">Entrega</Text>
-          <Text role="item">Combinada no chat</Text>
-         </View>
-        </View>
-       </View>
-
-       <SectionHeader title="Cardápio"/>
-
-       <List
-        loading={storeLoading}
-        empty={
-         <EmptyState
-          icon="pricetag-outline"
-          title="Essa loja não tem itens no ar"
-          message="Volte à vitrine e escolha outro vizinho."
-          action={{label:'Ver as lojas',onPress:closeStore}}
-         />
-        }
-       >
-        {/* A linha inteira abre o item: o preço fica sob o texto e a foto à
-            direita, como na proposta, e nenhum botão divide a célula. */}
-        {storeMenu.map((p,i)=>
-         <ListRow
-          key={p.id}
-          title={p.name}
-          subtitle={p.description??undefined}
-          right={<Avatar uri={p.image||null} size="thumb" shape="rounded"/>}
-          last={i===storeMenu.length-1}
-          accessibilityLabel={`${p.name}, ${formatBRL(p.price)}`}
-          onPress={()=>{setSheetQty(1);setSheetItem(p);}}
-         >
-          <View style={{marginTop:spacing.xs,alignItems:'flex-start'}}>
-           <Price value={p.price}/>
-          </View>
-         </ListRow>
-        )}
-       </List>
-      </ScrollView>
-
-      {/* A barra fixa é o caminho de volta ao carrinho sem subir até o header,
-          e só existe quando há o que conferir. */}
-      {!!cart.length&&
-       <View style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:spacing.lg,paddingTop:spacing.md,paddingBottom:spacing.md,backgroundColor:t.colors.surface,borderTopWidth:hairlineWidth,borderTopColor:t.colors.line as string}}>
-        <Button
-         title={`Ver carrinho · ${cart.length===1?'1 item':`${cart.length} itens`}`}
-         wide
-         onPress={()=>setCartOpen(true)}
-        />
-       </View>
-      }
-     </View>
+     <StoreScreen
+      app={app}
+      store={selectedStore}
+      onPickItem={(p)=>{setSheetQty(1);setSheetItem(p);}}
+      onOpenCart={()=>setCartOpen(true)}
+     />
     }
 
     {/* Sheet do item: a única porta de entrada do carrinho (DESIGN.md seção 5). */}

@@ -14,7 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { ChatScreen, ConversationScreen, HomeScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, WaitingScreen } from '..';
+import { ChatScreen, ConversationScreen, HomeScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, StoreScreen, WaitingScreen } from '..';
 import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
@@ -566,5 +566,65 @@ describe('home screen renders with an empty AppState', () => {
 
     const found = render(<HomeScreen app={makeAppState({ screen: 'home', search: 'marta', filteredStores: [marta] })} />);
     expect(texts(found)).toContain('1 loja encontrada');
+  });
+});
+
+describe('store screen renders with an empty AppState', () => {
+  const marta = { id: 2, name: 'Loja da Marta', unit: 'Bloco A, apto 101', items: 2, rating: 4.5, reviews: 2 };
+  const bolo = { id: 9, seller: 'Loja da Marta', sellerId: 2, name: 'Bolo de cenoura', price: 24, image: '', description: 'Com cobertura de chocolate' };
+  const cafe = { id: 10, seller: 'Loja da Marta', sellerId: 2, name: 'Café coado', price: 8, image: '' };
+  const noop = () => undefined;
+
+  it('StoreScreen', () => {
+    const app = makeAppState({ screen: 'store', selectedStore: marta, storeMenu: [bolo, cafe] });
+    const onPickItem = jest.fn();
+    const onOpenCart = jest.fn();
+    const tree = render(<StoreScreen app={app} store={marta} onPickItem={onPickItem} onOpenCart={onOpenCart} />);
+
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining([
+        'Loja da Marta',
+        '4,5 • 2 avaliações',
+        'Unidade',
+        'Bloco A, apto 101',
+        'Entrega',
+        'Combinada no chat',
+        'Cardápio',
+        'Bolo de cenoura',
+        'Com cobertura de chocolate',
+        'Café coado',
+      ]),
+    );
+
+    // A touch on a dish is the App's sheet, not this screen's business.
+    const rows = tree.root.findAllByType(ListRow);
+    expect(rows.map((r) => r.props.accessibilityLabel)).toEqual([expect.stringContaining('Bolo de cenoura, '), expect.stringContaining('Café coado, ')]);
+    rows[1].props.onPress();
+    expect(onPickItem).toHaveBeenCalledWith(cafe);
+
+    // An empty cart has no floating bar.
+    expect(tree.root.findAllByType(Button)).toHaveLength(0);
+    expect(texts(tree).some((line) => line.startsWith('Ver carrinho'))).toBe(false);
+
+    // With items in the cart the bar appears, counts them, and opens the cart.
+    const filled = makeAppState({ screen: 'store', selectedStore: marta, storeMenu: [bolo], cart: [bolo, cafe] });
+    const filledTree = render(<StoreScreen app={filled} store={marta} onPickItem={noop} onOpenCart={onOpenCart} />);
+    const bar = filledTree.root.findByType(Button);
+    expect(bar.props.title).toBe('Ver carrinho · 2 itens');
+    bar.props.onPress();
+    expect(onOpenCart).toHaveBeenCalledTimes(1);
+
+    const single = makeAppState({ screen: 'store', selectedStore: marta, cart: [bolo] });
+    const singleTree = render(<StoreScreen app={single} store={marta} onPickItem={noop} onOpenCart={noop} />);
+    expect(singleTree.root.findAllByType(Button).map((b) => b.props.title)).toContain('Ver carrinho · 1 item');
+
+    // A store with nothing on the menu sends the person back to the showcase.
+    const empty = makeAppState({ screen: 'store', selectedStore: marta });
+    const emptyTree = render(<StoreScreen app={empty} store={marta} onPickItem={noop} onOpenCart={noop} />);
+    expect(texts(emptyTree)).toEqual(
+      expect.arrayContaining(['Essa loja não tem itens no ar', 'Volte à vitrine e escolha outro vizinho.']),
+    );
+    emptyTree.root.findByType(Button).props.onPress();
+    expect(empty.closeStore).toHaveBeenCalledTimes(1);
   });
 });
