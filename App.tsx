@@ -18,7 +18,7 @@ import {
   formatBRL,
   type Tab,
 } from './src/components';
-import { spacing, touchTarget, useTheme } from './src/theme';
+import { radius, spacing, touchTarget, useTheme } from './src/theme';
 
 import {
   initializeDatabase,
@@ -1299,41 +1299,56 @@ async function handleSendMessage() {
     }
 
     {screen==='conversation'&&selectedChat&&
-     <View style={s.conversation}>
+     <View style={{flex:1}}>
       <Back title={selectedChat.name} onPress={openChats}/>
 
-      <ScrollView contentContainerStyle={s.messages}>
-  {chatMessages.map((msg) => (
-    <View
-      key={msg.id}
-      style={
-        msg.remetente_id === currentUserId
-          ? s.sent
-          : s.received
-      }
-    >
-      <Text style={s.msgText}>{msg.texto_mensagem}</Text>
-      <Text style={s.msgTime}>
-        {new Date(msg.data_envio).toLocaleTimeString('pt-BR', {
-          hour: '2-digit',
-          minute: '2-digit',
-        })}
-      </Text>
-    </View>
-  ))}
-</ScrollView>
+      <ScrollView contentContainerStyle={{flexGrow:1,justifyContent:'flex-end',paddingHorizontal:spacing.lg,paddingVertical:spacing.md,gap:spacing.sm}}>
+       {chatMessages.map((msg)=>{
+        const mine = msg.remetente_id === currentUserId;
 
-      <View style={s.composer}>
-       <TextInput
-        value={message}
-        onChangeText={setMessage}
-        placeholder="Digite uma mensagem..."
-        style={s.msgInput}
+        return (
+         <View
+          key={msg.id}
+          style={{
+           alignSelf: mine ? 'flex-end' : 'flex-start',
+           maxWidth: '82%',
+           padding: spacing.md,
+           borderRadius: radius.lg,
+           borderBottomRightRadius: mine ? radius.sm/2 : radius.lg,
+           borderBottomLeftRadius: mine ? radius.lg : radius.sm/2,
+           backgroundColor: mine ? t.brand : t.colors.surface3,
+          }}
+         >
+          <Text role="body" tone={mine?'inkOn':'ink'}>{msg.texto_mensagem}</Text>
+          <Text role="meta" tone={mine?'inkOn':'ink3'} style={{textAlign:'right',marginTop:2}}>
+           {new Date(msg.data_envio).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+          </Text>
+         </View>
+        );
+       })}
+      </ScrollView>
+
+      <View style={{flexDirection:'row',alignItems:'center',gap:spacing.sm,paddingHorizontal:spacing.lg,paddingBottom:spacing.md}}>
+       <View style={{flex:1}}>
+        <Field
+         value={message}
+         onChangeText={setMessage}
+         placeholder="Digite uma mensagem..."
+         accessibilityLabel="Mensagem"
+         shape="pill"
+         onSubmitEditing={handleSendMessage}
+         returnKeyType="send"
+        />
+       </View>
+
+       <Button
+        title=""
+        icon="send"
+        accessibilityLabel="Enviar mensagem"
+        disabled={!message.trim()}
+        onPress={handleSendMessage}
+        style={{width:touchTarget,paddingHorizontal:0,borderRadius:radius.pill}}
        />
-
-       <Pressable style={s.send} onPress={handleSendMessage}>
-        <Ionicons name="send" size={20} color="#fff"/>
-       </Pressable>
       </View>
      </View>
     }
@@ -1346,7 +1361,7 @@ async function handleSendMessage() {
        ? 'profile'
        : screen==='home'||screen==='orders'||screen==='cart'
        ? screen
-       : 'orders'
+       : null
      }
      onSelect={setScreen}
     />
@@ -1536,13 +1551,4 @@ metricWide: {
  reportBtn:{flex:1,backgroundColor:'#fff',borderRadius:10,paddingVertical:14,alignItems:'center',elevation:2},
  reportText:{fontSize:12,fontWeight:'900',color:'#222'},
  filterBtn:{flex:1,backgroundColor:'#e74747',borderRadius:10,paddingVertical:14,alignItems:'center'},
- conversation:{flex:1,paddingHorizontal:18,paddingTop:10,paddingBottom:75},
- messages:{flexGrow:1,paddingVertical:12,justifyContent:'flex-end'},
- received:{alignSelf:'flex-start',backgroundColor:'#e2e2e2',borderRadius:14,borderBottomLeftRadius:3,padding:12,maxWidth:'82%',marginBottom:10},
- sent:{alignSelf:'flex-end',backgroundColor:'#e74747',borderRadius:14,borderBottomRightRadius:3,padding:12,maxWidth:'82%',marginBottom:10},
- msgText:{fontSize:14,color:'#222'},
- msgTime:{fontSize:9,color:'#777',marginTop:5,textAlign:'right'},
- composer:{position:'absolute',bottom:5,left:18,right:18,flexDirection:'row',gap:8},
- msgInput:{flex:1,height:48,backgroundColor:'#fff',borderRadius:24,paddingHorizontal:17,elevation:2},
- send:{width:48,height:48,borderRadius:24,backgroundColor:'#e74747',alignItems:'center',justifyContent:'center'},
 });

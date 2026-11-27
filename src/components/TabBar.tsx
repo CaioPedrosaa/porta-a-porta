@@ -16,7 +16,8 @@ export type Tab<K extends string> = {
 
 type Props<K extends string> = {
   tabs: Tab<K>[];
-  active: K;
+  /** null when the screen on top is not one of the tabs, so none lights up. */
+  active: K | null;
   onSelect: (key: K) => void;
 };
 

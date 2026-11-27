@@ -100,7 +100,7 @@ export function Button({
               />
             )
           )}
-          <View>
+          {!!title && (
             <Text
               role="lbl"
               tone={pressed ? skin.pressedFg : skin.fg}
@@ -108,7 +108,7 @@ export function Button({
             >
               {title}
             </Text>
-          </View>
+          )}
         </>
       )}
     </Pressable>
