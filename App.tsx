@@ -1006,62 +1006,61 @@ async function handleSendMessage() {
      </ScrollView>
     }
 
-    {screen === 'sellerProductForm' && (
-  <ScrollView contentContainerStyle={s.content}>
-    <Back
-      title={editingProductId !== null ? 'Editar produto' : 'Novo produto'}
-      onPress={() => {
+    {screen==='sellerProductForm'&&
+     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
+      <Back
+       title={editingProductId!==null?'Editar produto':'Novo produto'}
+       onPress={()=>{
         setScreen('sellerProfile');
         setProductTitle('');
         setProductDescription('');
         setProductPrice('');
         setProductImage('');
         setEditingProductId(null);
-      }}
-    />
+       }}
+      />
 
-    <Text style={s.sectionTitle}>Nome do produto</Text>
-    <TextInput
-      style={s.formInput}
-      value={productTitle}
-      onChangeText={setProductTitle}
-      placeholder="Ex.: Bolo de cenoura"
-    />
+      <View style={{paddingHorizontal:spacing.lg,gap:spacing.lg}}>
+       <Field
+        label="Nome do produto"
+        value={productTitle}
+        onChangeText={setProductTitle}
+        placeholder="Ex.: Bolo de cenoura"
+       />
 
-    <Text style={s.sectionTitle}>Descrição</Text>
-    <TextInput
-      style={[s.formInput, { height: 90, textAlignVertical: 'top' }]}
-      value={productDescription}
-      onChangeText={setProductDescription}
-      placeholder="Descreva seu produto"
-      multiline
-    />
+       <Field
+        label="Descrição"
+        value={productDescription}
+        onChangeText={setProductDescription}
+        placeholder="Descreva seu produto"
+        multiline
+        rows={2}
+       />
 
-    <Text style={s.sectionTitle}>Preço (R$)</Text>
-    <TextInput
-      style={s.formInput}
-      value={productPrice}
-      onChangeText={setProductPrice}
-      placeholder="Ex.: 25,90"
-      keyboardType="decimal-pad"
-    />
+       <Field
+        label="Preço (R$)"
+        value={productPrice}
+        onChangeText={setProductPrice}
+        placeholder="Ex.: 25,90"
+        keyboardType="decimal-pad"
+       />
 
-    <Text style={s.sectionTitle}>URL da foto</Text>
-    <TextInput
-      style={s.formInput}
-      value={productImage}
-      onChangeText={setProductImage}
-      placeholder="https://..."
-      autoCapitalize="none"
-    />
+       <Field
+        label="URL da foto"
+        value={productImage}
+        onChangeText={setProductImage}
+        placeholder="https://..."
+        autoCapitalize="none"
+       />
 
-    <Pressable style={s.redWide} onPress={saveSellerProduct}>
-      <Text style={s.white}>
-        {editingProductId !== null ? 'Salvar alterações' : 'Cadastrar produto'}
-      </Text>
-    </Pressable>
-  </ScrollView>
-)}
+       <Button
+        title={editingProductId!==null?'Salvar alterações':'Cadastrar produto'}
+        wide
+        onPress={saveSellerProduct}
+       />
+      </View>
+     </ScrollView>
+    }
 
     {screen==='sellerDashboard'&&
      <ScrollView contentContainerStyle={s.dashboard}>
@@ -1480,16 +1479,7 @@ function Metric({
 }
 
 const s=StyleSheet.create({
-  formInput: {
-  backgroundColor: '#fff',
-  borderRadius: 10,
-  padding: 13,
-  fontSize: 15,
-  marginBottom: 12,
-  borderWidth: 1,
-  borderColor: '#ddd',
-},
- content:{padding:18,paddingBottom:100},
+   content:{padding:18,paddingBottom:100},
  dashboard:{padding:18,paddingBottom:110},
  productName:{fontSize:17,fontWeight:'800',color:'#333',marginTop:7},
  price:{fontSize:16,fontWeight:'800',color:'#333',marginTop:7},
