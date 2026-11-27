@@ -1,8 +1,8 @@
 import React from 'react';
-import { View } from 'react-native';
 
-import { radius, spacing, toneColor, useTheme, type Tone } from '../theme';
-import { Text } from './Text';
+import { Pill } from './Pill';
+
+import type { Tone } from '../theme';
 
 // The six status of `pedido`, each with a label and a dot. Colour never
 // carries the meaning on its own (DESIGN.md section 2, rule 4): the label does,
@@ -40,36 +40,17 @@ export function statusLabel(value: string): string {
 }
 
 export function StatusPill({ status }: { status: string }) {
-  const theme = useTheme();
   const key = statusOf(status);
-  const skin = key ? STATUS[key] : { label: status, tone: 'ink3' as Tone, soft: 'surface3' as Tone };
+  const skin = key
+    ? STATUS[key]
+    : { label: status, tone: 'ink3' as Tone, soft: 'surface3' as Tone };
 
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        gap: spacing.xs + 2,
-        paddingHorizontal: spacing.sm + 2,
-        paddingVertical: spacing.xs + 2,
-        borderRadius: radius.pill,
-        backgroundColor: toneColor(theme, skin.soft),
-      }}
-      accessibilityRole="text"
+    <Pill
+      label={skin.label}
+      tone={skin.tone}
+      soft={skin.soft}
       accessibilityLabel={`Status do pedido: ${skin.label}`}
-    >
-      <View
-        style={{
-          width: 7,
-          height: 7,
-          borderRadius: radius.pill,
-          backgroundColor: toneColor(theme, skin.tone),
-        }}
-      />
-      <Text role="meta" tone={skin.tone} style={{ fontWeight: '600' }}>
-        {skin.label}
-      </Text>
-    </View>
+    />
   );
 }

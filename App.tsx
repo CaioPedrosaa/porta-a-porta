@@ -9,7 +9,9 @@ import {
   Field,
   List,
   ListRow,
+  MemberPill,
   Price,
+  RoleBadge,
   SectionHeader,
   StatusPill,
   statusOf,
@@ -32,7 +34,9 @@ const TABS: Tab<'home' | 'orders' | 'cart' | 'profile'>[] = [
 ];
 
 export default function App(){
+ const app = useAppState();
  const {
+  booting, account, isSindico,
   screen, setScreen, search, setSearch, cart, orders, sellerOrders,
   message, setMessage, products, activeSellerProducts, filtered,
   productTitle, setProductTitle, productDescription, setProductDescription,
@@ -40,14 +44,35 @@ export default function App(){
   editingProductId, setEditingProductId,
   recentSales, salesSummary, dailyRevenue, monthlyRevenue, monthlySales,
   selectedChat, chatMessages, currentUserId, chats, sellerRating,
+  confirmSignOut, openResidents, pendingResidents, confirmedResidents,
+  invite, decideResident, renewInvite,
   reviewOrder, reviewScore, setReviewScore, reviewComment, setReviewComment,
   reviewSaving,
   loadSellerOrders, loadSellerProducts, saveSellerProduct,
   handleDeactivateSellerProduct, openReview, submitReview, openChats,
   openSellerConversation, loadConversation, loadSellerSummary,
   add, checkout, advance, handleSendMessage,
- } = useAppState();
+ } = app;
  const t = useTheme();
+
+ // The session decides which app exists. Nobody reaches the showcase without
+ // one, and whoever the síndico has not confirmed yet reaches the waiting
+ // screen and nothing else (P1 items 4.2 and 4.5).
+ if (booting) return <Booting/>;
+
+ if (!account) return (
+  <SafeAreaView style={{flex:1,backgroundColor:t.colors.surface2}}>
+   {screen==='invite' ? <InviteScreen app={app}/>
+    : screen==='signup' ? <SignupScreen app={app}/>
+    : <LoginScreen app={app}/>}
+  </SafeAreaView>
+ );
+
+ if (account.status!=='CONFIRMADO') return (
+  <SafeAreaView style={{flex:1,backgroundColor:t.colors.surface2}}>
+   <WaitingScreen app={app}/>
+  </SafeAreaView>
+ );
 
  return (
   <SafeAreaView style={{flex:1,backgroundColor:t.colors.surface2}}>
@@ -231,9 +256,9 @@ export default function App(){
       <View style={{alignItems:'center',gap:spacing.xs,paddingHorizontal:spacing.lg,paddingBottom:spacing.lg}}>
        <Avatar size="hero" icon="person"/>
        <Text role="screen" style={{marginTop:spacing.sm}}>Meu perfil</Text>
-       <Text role="item">Caio Matos</Text>
-       <Text role="body">Bloco A • Apartamento 101</Text>
-       <Text role="meta">caio@email.com</Text>
+       <Text role="item">{account.nome}</Text>
+       <Text role="body">{`${account.blocoUnidade} • ${account.nomeCondominio}`}</Text>
+       <Text role="meta">{account.email}</Text>
       </View>
 
       <List>
@@ -265,10 +290,136 @@ export default function App(){
         subtitle="Converse com compradores e vendedores"
         left={<Avatar icon="chatbubbles-outline"/>}
         chevron
-        last
         onPress={openChats}
        />
+
+       {/* Linha de síndico: selo de papel e só para quem é (DESIGN.md 5). */}
+       {isSindico&&
+        <ListRow
+         title="Moradores e convites"
+         subtitle="Confirme quem mora no prédio e distribua o código"
+         left={<Avatar icon="people-outline"/>}
+         right={<RoleBadge label="síndico"/>}
+         chevron
+         onPress={openResidents}
+        />
+       }
+
+       <ListRow
+        title="Sair da conta"
+        subtitle={account.email}
+        left={<Avatar icon="log-out-outline"/>}
+        last
+        accessibilityLabel="Sair da conta"
+        onPress={confirmSignOut}
+       />
       </List>
+     </ScrollView>
+    }
+
+    {screen==='residents'&&
+     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
+      <Back title="Moradores" onPress={()=>setScreen('profile')}/>
+
+      <View style={{paddingHorizontal:spacing.lg,paddingBottom:spacing.lg}}>
+       <Text role="screen">Quem entra no prédio</Text>
+      </View>
+
+      {/* O código é a fronteira do multitenant: é ele que decide em qual
+          prédio uma conta nova nasce. */}
+      <View style={{marginHorizontal:spacing.lg,padding:spacing.lg,gap:spacing.sm,borderRadius:radius.md,backgroundColor:t.colors.surface3}}>
+       <Text role="price" style={{fontSize:24,letterSpacing:2}} accessibilityLabel={
+        invite?`Código ativo: ${invite.codigo.split('').join(' ')}`:'Nenhum código ativo'
+       }>
+        {invite?invite.codigo:'—'}
+       </Text>
+
+       <Text role="body">
+        {invite
+         ? `Código ativo do ${account.nomeCondominio}. Compartilhe no grupo do prédio; ele vale até ${dateTime(invite.expira_em)}.`
+         : 'Nenhum código ativo. Gere um para que os moradores possam se cadastrar.'}
+       </Text>
+
+       <Button
+        title={invite?'Gerar código novo':'Gerar código'}
+        variant="ghost"
+        size="sm"
+        onPress={renewInvite}
+       />
+
+       {!!invite&&
+        <Text role="meta">Gerar um código novo faz o anterior parar de valer.</Text>
+       }
+      </View>
+
+      <SectionHeader title="Aguardando sua confirmação"/>
+
+      <List
+       empty={
+        <EmptyState
+         icon="checkmark-done-outline"
+         title="Ninguém esperando"
+         message="Quando um vizinho se cadastrar com o código, ele aparece aqui."
+        />
+       }
+      >
+       {pendingResidents.map((morador,i)=>
+        <ListRow
+         key={morador.id}
+         title={morador.nome}
+         subtitle={morador.bloco_unidade}
+         meta={morador.email}
+         left={<Avatar icon="person"/>}
+         last={i===pendingResidents.length-1}
+        >
+         <View style={{gap:spacing.sm,marginTop:spacing.sm,alignItems:'flex-start'}}>
+          <MemberPill status="PENDENTE"/>
+
+          <View style={{flexDirection:'row',gap:spacing.sm,flexWrap:'wrap'}}>
+           <Button
+            title="Confirmar"
+            size="sm"
+            accessibilityLabel={`Confirmar ${morador.nome}, ${morador.bloco_unidade}`}
+            onPress={()=>decideResident(morador,'CONFIRMADO')}
+           />
+           <Button
+            title="Recusar"
+            variant="danger"
+            size="sm"
+            accessibilityLabel={`Recusar ${morador.nome}, ${morador.bloco_unidade}`}
+            onPress={()=>decideResident(morador,'RECUSADO')}
+           />
+          </View>
+         </View>
+        </ListRow>
+       )}
+      </List>
+
+      <SectionHeader
+       title={
+        confirmedResidents.length===1
+         ? '1 morador confirmado'
+         : `${confirmedResidents.length} moradores confirmados`
+       }
+      />
+
+      <List>
+       {confirmedResidents.map((morador,i)=>
+        <ListRow
+         key={morador.id}
+         title={morador.nome}
+         subtitle={morador.bloco_unidade}
+         left={<Avatar icon="person"/>}
+         right={morador.tipo_usuario==='SINDICO'?<RoleBadge label="síndico"/>:undefined}
+         last={i===confirmedResidents.length-1}
+        />
+       )}
+      </List>
+
+      <Text role="meta" style={{paddingHorizontal:spacing.lg,paddingTop:spacing.lg}}>
+       O condomínio em si é cadastrado pelo operador do app, a pedido do síndico.
+       Não é autoatendimento: prédio falso derruba a premissa inteira.
+      </Text>
      </ScrollView>
     }
 
@@ -279,7 +430,7 @@ export default function App(){
       <View style={{alignItems:'center',gap:spacing.xs,paddingHorizontal:spacing.lg}}>
        <Avatar size="hero" icon="storefront"/>
        <Text role="store" style={{marginTop:spacing.sm,textAlign:'center'}}>
-        Padaria da dona Roberta
+        {`Loja de ${account.nome}`}
        </Text>
        {sellerRating.totalAvaliacoes === 0
         ? <Text role="body">Sem avaliações ainda</Text>
@@ -294,7 +445,7 @@ export default function App(){
            </Text>
           </View>
        }
-       <Text role="meta">Bloco A • funciona de 08h às 19h</Text>
+       <Text role="meta">{`${account.blocoUnidade} • combine a retirada pelo chat`}</Text>
       </View>
 
       <SectionHeader title="Sobre a loja"/>
@@ -496,7 +647,7 @@ export default function App(){
       />
 
       <View style={{paddingHorizontal:spacing.lg,gap:2}}>
-       <Text role="store">Padaria da dona Roberta</Text>
+       <Text role="store">{`Loja de ${account.nome}`}</Text>
        <Text role="meta">Visão geral • {currentMonthLabel()}</Text>
       </View>
 
@@ -727,7 +878,7 @@ export default function App(){
     <TabBar
      tabs={TABS.map(tab=>tab.key==='cart'?{...tab,badge:cart.length}:tab)}
      active={
-      screen==='profile'||screen==='sellerProfile'||screen==='sellerDashboard'||screen==='sellerProductForm'
+      screen==='profile'||screen==='sellerProfile'||screen==='sellerDashboard'||screen==='sellerProductForm'||screen==='residents'
        ? 'profile'
        : screen==='home'||screen==='orders'||screen==='cart'
        ? screen
@@ -851,4 +1002,258 @@ function MonthlyChart({ data }: { data: { mes: number; faturamento: number }[] }
       ))}
     </View>
   );
+}
+
+
+// ── Entrada: as telas que existem antes da sessão ──────────────────────────
+// Todas compostas do sistema do Bloco 0 (DESIGN.md): Field, Button, Text,
+// List e EmptyState. Nenhum hex e nenhum StyleSheet novo.
+
+type AppState = ReturnType<typeof useAppState>;
+
+function Booting(){
+ const t = useTheme();
+
+ return (
+  <SafeAreaView style={{flex:1,backgroundColor:t.colors.surface2,alignItems:'center',justifyContent:'center'}}>
+   <Text role="meta">Abrindo o condomínio…</Text>
+  </SafeAreaView>
+ );
+}
+
+function LoginScreen({app}:{app:AppState}){
+ const t = useTheme();
+
+ return (
+  <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}} keyboardShouldPersistTaps="handled">
+   <View style={{alignItems:'center',paddingHorizontal:spacing.xl,paddingTop:spacing.xxl,paddingBottom:spacing.xl,gap:spacing.xs}}>
+    <View style={{width:66,height:66,borderRadius:radius.lg,backgroundColor:t.brand,alignItems:'center',justifyContent:'center',marginBottom:spacing.md}}>
+     <Ionicons name="storefront" size={30} color={t.inkOn as string}/>
+    </View>
+    <Text role="screen">Porta a Porta</Text>
+    <Text role="body">Compre de quem mora perto</Text>
+   </View>
+
+   <View style={{paddingHorizontal:spacing.lg,gap:spacing.lg}}>
+    <Field
+     label="E-mail"
+     value={app.loginEmail}
+     onChangeText={app.setLoginEmail}
+     placeholder="voce@email.com"
+     keyboardType="email-address"
+     autoCapitalize="none"
+     autoCorrect={false}
+     textContentType="emailAddress"
+    />
+
+    <Field
+     label="Senha"
+     value={app.loginPassword}
+     onChangeText={app.setLoginPassword}
+     placeholder="Sua senha"
+     secureTextEntry
+     autoCapitalize="none"
+     textContentType="password"
+     error={app.loginError}
+     onSubmitEditing={app.submitLogin}
+     returnKeyType="go"
+    />
+
+    <Button title="Entrar" wide loading={app.authBusy} onPress={app.submitLogin}/>
+
+    <Button
+     title="Criar conta do meu apartamento"
+     variant="ghost"
+     wide
+     onPress={app.openInvite}
+    />
+
+    <Text role="meta" style={{textAlign:'center'}}>
+     O acesso é restrito aos moradores do condomínio.
+    </Text>
+   </View>
+  </ScrollView>
+ );
+}
+
+// Por que o código vem antes do cadastro: é ele que decide em qual prédio a
+// conta nasce. Validar depois seria pedir nome, e-mail e senha para então
+// dizer que o código não serve.
+const PERKS: {icon:React.ComponentProps<typeof Ionicons>['name'];title:string;text:string}[] = [
+ {icon:'time-outline',title:'Entrega em minutos, sem taxa',
+  text:'A distância é um corredor. Não há entregador, rota nem taxa para pagar.'},
+ {icon:'chatbubble-ellipses-outline',title:'Pedido combinado no chat',
+  text:'Sem cebola, cortado ao meio, entregue às 19h quando você chegar.'},
+ {icon:'receipt-outline',title:'O preço inteiro vai para quem cozinhou',
+  text:'Não há comissão de plataforma. R$ 29,50 chegam R$ 29,50.'},
+ {icon:'restaurant-outline',title:'Vasilhame volta amanhã',
+  text:'Você devolve o pote no dia seguinte. Nenhum app de entrega faz isso.'},
+ {icon:'person-outline',title:'Você encontra essa pessoa no elevador',
+  text:'A reputação é social, não a nota de um estranho.'},
+];
+
+function InviteScreen({app}:{app:AppState}){
+ return (
+  <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}} keyboardShouldPersistTaps="handled">
+   <Back title="Entrar no condomínio" onPress={()=>app.setScreen('login')}/>
+
+   <View style={{paddingHorizontal:spacing.lg,gap:spacing.sm,paddingBottom:spacing.lg}}>
+    <Text role="screen">Qual é o seu condomínio?</Text>
+    <Text role="body">
+     O Porta a Porta é fechado por prédio. Você só vê e só compra de vizinhos do seu
+     condomínio — é isso que faz a entrega ser em minutos e não ter taxa.
+    </Text>
+   </View>
+
+   <View style={{paddingHorizontal:spacing.lg,gap:spacing.lg}}>
+    <View style={{gap:spacing.xs}}>
+     <Field
+      label="Código do convite"
+      value={app.inviteCode}
+      onChangeText={app.setInviteCode}
+      placeholder="PORTA1"
+      autoCapitalize="characters"
+      autoCorrect={false}
+      error={app.inviteError}
+     />
+     <Text role="meta">O síndico distribui no grupo do prédio ou no mural.</Text>
+    </View>
+
+    <View style={{flexDirection:'row',gap:spacing.md}}>
+     <View style={{flex:1}}>
+      <Field label="Bloco" value={app.inviteBlock} onChangeText={app.setInviteBlock} placeholder="A"/>
+     </View>
+     <View style={{flex:1}}>
+      <Field
+       label="Apartamento"
+       value={app.inviteApartment}
+       onChangeText={app.setInviteApartment}
+       placeholder="101"
+       keyboardType="number-pad"
+      />
+     </View>
+    </View>
+
+    <Text role="body">
+     O síndico confirma que você mora nessa unidade antes de liberar seu acesso.
+     Em geral leva algumas horas.
+    </Text>
+
+    <Button title="Continuar" wide loading={app.authBusy} onPress={app.submitInvite}/>
+   </View>
+
+   <SectionHeader title="Por que é fechado"/>
+
+   <List>
+    {PERKS.map((perk,i)=>
+     <ListRow
+      key={perk.title}
+      title={perk.title}
+      subtitle={perk.text}
+      left={<Avatar icon={perk.icon}/>}
+      last={i===PERKS.length-1}
+     />
+    )}
+   </List>
+  </ScrollView>
+ );
+}
+
+function SignupScreen({app}:{app:AppState}){
+ return (
+  <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}} keyboardShouldPersistTaps="handled">
+   <Back title="Criar conta" onPress={()=>app.setScreen('invite')}/>
+
+   <View style={{paddingHorizontal:spacing.lg,gap:spacing.sm,paddingBottom:spacing.lg}}>
+    <Text role="screen">Seus dados</Text>
+    <Text role="body">
+     Todo pedido fica vinculado à sua unidade. É assim que o vizinho sabe onde entregar.
+    </Text>
+   </View>
+
+   <View style={{paddingHorizontal:spacing.lg,gap:spacing.lg}}>
+    <Field
+     label="Nome completo"
+     value={app.signupName}
+     onChangeText={app.setSignupName}
+     placeholder="Como seus vizinhos te conhecem"
+     autoCapitalize="words"
+    />
+
+    <Field
+     label="E-mail"
+     value={app.signupEmail}
+     onChangeText={app.setSignupEmail}
+     placeholder="voce@email.com"
+     keyboardType="email-address"
+     autoCapitalize="none"
+     autoCorrect={false}
+    />
+
+    {/* Condomínio, bloco e apartamento já vieram do código: aparecem
+        preenchidos e travados, para não serem digitados duas vezes. */}
+    <Field label="Condomínio" value={app.invitedCondominium} editable={false}/>
+
+    <View style={{flexDirection:'row',gap:spacing.md}}>
+     <View style={{flex:1}}>
+      <Field label="Bloco" value={app.inviteBlock} editable={false}/>
+     </View>
+     <View style={{flex:1}}>
+      <Field label="Apartamento" value={app.inviteApartment} editable={false}/>
+     </View>
+    </View>
+
+    <Field
+     label="Senha"
+     value={app.signupPassword}
+     onChangeText={app.setSignupPassword}
+     placeholder="Pelo menos 8 caracteres"
+     secureTextEntry
+     autoCapitalize="none"
+     error={app.signupError}
+    />
+
+    <Button title="Criar conta" wide loading={app.authBusy} onPress={app.submitSignup}/>
+   </View>
+  </ScrollView>
+ );
+}
+
+// O estado de espera: o protótipo não o cobre, e ele é o que a pessoa vê por
+// horas. Diz o que já aconteceu, o que falta, e dá a única ação que existe.
+function WaitingScreen({app}:{app:AppState}){
+ const conta = app.account;
+
+ if (!conta) return null;
+
+ return (
+  <ScrollView contentContainerStyle={{flexGrow:1,justifyContent:'center',paddingBottom:spacing.xxl}}>
+   <View style={{flexDirection:'row',justifyContent:'center',paddingBottom:spacing.md}}>
+    <MemberPill status={conta.status}/>
+   </View>
+
+   <EmptyState
+    icon={conta.status==='RECUSADO'?'close-circle-outline':'time-outline'}
+    title={
+     conta.status==='RECUSADO'
+      ? 'O síndico não confirmou seu cadastro'
+      : 'Falta o síndico confirmar sua unidade'
+    }
+    message={
+     conta.status==='RECUSADO'
+      ? `Procure a administração do ${conta.nomeCondominio} para entender o que houve.`
+      : `Seu cadastro em ${conta.blocoUnidade}, no ${conta.nomeCondominio}, está com o síndico. Em geral leva algumas horas.`
+    }
+    action={
+     conta.status==='RECUSADO'
+      ? undefined
+      : {label:'Já fui confirmado',onPress:app.checkConfirmation}
+    }
+   />
+
+   <View style={{flexDirection:'row',justifyContent:'center',paddingHorizontal:spacing.lg,paddingTop:spacing.lg}}>
+    <Button title="Sair da conta" variant="danger" onPress={app.confirmSignOut}/>
+   </View>
+  </ScrollView>
+ );
 }

@@ -30,15 +30,15 @@ export type Order = {
   orderedAt: string;
 };
 
+// Who is reading and writing used to travel inside the conversation, because
+// there was no session to ask. Now there is one, and it answers for the whole
+// app -- so the field is gone (P1 item 4.2).
 export type Chat = {
   id: number;
   pedidoId: number;
   name: string;
   preview: string;
   time: string;
-  // Quem está lendo e escrevendo nesta conversa: comprador num caso, vendedor no
-  // outro. Vem por conversa, nunca de um modo global.
-  viewerId: number;
 };
 
 export type ChatMessage = {
@@ -51,10 +51,17 @@ export type ChatMessage = {
 };
 
 export type Screen =
+  // Before the session exists.
+  | 'login'
+  | 'invite'
+  | 'signup'
+  | 'pending'
+  // After it does.
   | 'home'
   | 'orders'
   | 'cart'
   | 'profile'
+  | 'residents'
   | 'sellerProfile'
   | 'sellerDashboard'
   | 'sellerProductForm'

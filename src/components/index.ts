@@ -4,6 +4,8 @@ export { EmptyState } from './EmptyState';
 export { Field } from './Field';
 export { List } from './List';
 export { ListRow } from './ListRow';
+export { MemberPill, memberLabel, type MemberStatus } from './MemberPill';
+export { Pill, RoleBadge } from './Pill';
 export { Price, formatBRL } from './Price';
 export { SectionHeader } from './SectionHeader';
 export { StatusPill, statusLabel, statusOf, type PedidoStatus } from './StatusPill';

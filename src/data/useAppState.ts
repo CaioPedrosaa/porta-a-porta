@@ -2,73 +2,60 @@ import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
 import {
-  initializeDatabase,
-  seedDatabase,
-  getProducts,
+  createInvite,
   createOrder,
-  getDemoOrderIds,
-  getDemoSellerId,
+  createProduct,
+  createReview,
+  deactivateProduct,
+  getActiveInvite,
+  getMessagesByOrderForParticipant,
   getOrders,
   getOrdersBySeller,
-  getSellerSalesSummary,
-  getSellerSalesByPeriod,
-  getSellerRecentSales,
-  updateOrderStatus,
-  getSellerMonthlySales,
-  sendMessage as sendMessageToDatabase,
-  getMessagesByOrderForParticipant,
-  createProduct,
+  getProducts,
   getProductsBySeller,
-  updateProduct,
-  deactivateProduct,
+  getResidents,
+  getSellerMonthlySales,
   getSellerRating,
-  createReview,
+  getSellerRecentSales,
+  getSellerSalesByPeriod,
+  getSellerSalesSummary,
+  sendMessage as sendMessageToDatabase,
+  setResidentStatus,
+  updateOrderStatus,
+  updateProduct,
+  type ActiveInvite,
+  type Resident,
 } from '../database/database';
+import { generateInviteCode } from '../database/password';
+import {
+  checkInvite,
+  clearSession,
+  loadSession,
+  refreshAccount,
+  signIn,
+  signUp,
+  type Account,
+  type Session,
+} from '../database/session';
+import { initializeDatabase, seedDatabase } from '../database/setup';
+
 import type { Chat, ChatMessage, Order, Product, Screen, SellerProduct } from './types';
 
-// Everything the screens read and every call that touches the database. It used
-// to sit inside App.tsx, which made the file half data layer and half markup;
-// here App.tsx is only the view and this hook is the only place a screen name or
-// a query changes.
+// Everything the screens read and every call that touches the database. The
+// session is the spine: it decides who is logged in, which building the data
+// comes from, and which screens exist at all. Before P1 this file asked the
+// database for a user by literal e-mail, fourteen times.
 export function useAppState() {
+  const [booting, setBooting] = useState(true);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [screen, setScreen] = useState<Screen>('login');
 
-    
-  useEffect(() => {
-    async function loadProducts() {
-      try {
-        await initializeDatabase();
-        await seedDatabase();
-
-        const data = await getProducts();
-
-
-  setProducts(
-    data.map((p) => ({
-      id: p.id,
-      seller: p.nome_vendedor,
-      name: p.titulo,
-      price: p.preco,
-      image: p.foto_url ?? '',
-    }))
-  );
-
-  await loadOrders();
-  await loadChats();
-
-  } catch (error) {
-    console.error('Erro ao carregar produtos do SQLite:', error);
-  }
-  }
-
-  loadProducts();
-  }, []);
-
-
-  const [screen, setScreen] = useState<Screen>('orders');
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [sellerOrders, setSellerOrders] = useState<any[]>([]);
+  const [sellerOrders, setSellerOrders] = useState<
+    Awaited<ReturnType<typeof getOrdersBySeller>>
+  >([]);
   const [message, setMessage] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [sellerProducts, setSellerProducts] = useState<SellerProduct[]>([]);
@@ -94,9 +81,8 @@ export function useAppState() {
     { mes: number; faturamento: number }[]
   >([]);
 
-  const [selectedChat, setSelectedChat] = useState<any>(null);
+  const [selectedChat, setSelectedChat] = useState<Chat | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [chats, setChats] = useState<Chat[]>([]);
   const [sellerRating, setSellerRating] = useState({ media: 0, totalAvaliacoes: 0 });
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
@@ -104,54 +90,387 @@ export function useAppState() {
   const [reviewComment, setReviewComment] = useState('');
   const [reviewSaving, setReviewSaving] = useState(false);
 
-  const filtered = products.filter(p =>
+  // Entrada: login, convite e cadastro.
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+
+  const [inviteCode, setInviteCode] = useState('');
+  const [inviteBlock, setInviteBlock] = useState('');
+  const [inviteApartment, setInviteApartment] = useState('');
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [invitedCondominium, setInvitedCondominium] = useState('');
+
+  const [signupName, setSignupName] = useState('');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupError, setSignupError] = useState<string | null>(null);
+
+  // Painel do síndico.
+  const [pendingResidents, setPendingResidents] = useState<Resident[]>([]);
+  const [confirmedResidents, setConfirmedResidents] = useState<Resident[]>([]);
+  const [invite, setInvite] = useState<ActiveInvite | null>(null);
+
+  const filtered = products.filter((p) =>
     p.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const activeSellerProducts = sellerProducts.filter(p => p.status === 'ATIVO');
+  const activeSellerProducts = sellerProducts.filter((p) => p.status === 'ATIVO');
 
+  const isSindico = account?.tipo === 'SINDICO';
+  const currentUserId = account?.session.usuarioId ?? null;
 
-  async function loadOrders() {
+  // Guard for the handlers: a screen that needs the session cannot be reached
+  // without one, and if it ever is, it says so instead of querying with a
+  // made-up id.
+  function current(): Session {
+    if (!account) throw new Error('Sua sessão terminou. Entre de novo.');
+
+    return account.session;
+  }
+
+  const report = (titulo: string, error: unknown, fallback: string) =>
+    Alert.alert(
+      titulo,
+      error instanceof Error ? error.message : fallback
+    );
+
+  async function loadShowcase(session: Session) {
+    const data = await getProducts(session);
+
+    setProducts(
+      data.map((p) => ({
+        id: p.id,
+        seller: p.nome_vendedor,
+        name: p.titulo,
+        price: p.preco,
+        image: p.foto_url ?? '',
+      }))
+    );
+  }
+
+  async function loadOrders(session: Session = current()) {
     try {
-      const ids = await getDemoOrderIds();
-      const pedidos = await getOrders(ids.compradorId);
-
-      setOrders(pedidos);
+      setOrders(await getOrders(session));
     } catch (error) {
-      console.error('Erro ao carregar pedidos:', error);
-      Alert.alert('Erro', 'Não foi possível carregar os pedidos.');
+      report('Erro', error, 'Não foi possível carregar os pedidos.');
     }
   }
 
+  async function loadChats(session: Session = current()) {
+    try {
+      const pedidos = await getOrders(session);
+
+      const conversas = await Promise.all(
+        pedidos.map(async (pedido) => {
+          const mensagens = await getMessagesByOrderForParticipant(
+            session,
+            pedido.id
+          );
+
+          const ultimaMensagem = mensagens[mensagens.length - 1];
+
+          return {
+            id: pedido.id,
+            pedidoId: pedido.id,
+            name: pedido.seller,
+            preview: ultimaMensagem
+              ? ultimaMensagem.texto_mensagem
+              : pedido.product,
+            time: ultimaMensagem
+              ? new Date(ultimaMensagem.data_envio).toLocaleTimeString('pt-BR', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
+              : '',
+          };
+        })
+      );
+
+      setChats(conversas);
+    } catch (error) {
+      report('Erro', error, 'Não foi possível carregar as conversas.');
+    }
+  }
+
+  // Everything a confirmed resident sees on arrival. Someone still waiting for
+  // the manager loads nothing: they have no building to read yet.
+  async function enter(conta: Account) {
+    setAccount(conta);
+
+    if (conta.status !== 'CONFIRMADO') {
+      setScreen('pending');
+      return;
+    }
+
+    try {
+      await loadShowcase(conta.session);
+      await loadOrders(conta.session);
+      await loadChats(conta.session);
+    } catch (error) {
+      report('Erro', error, 'Não foi possível carregar o condomínio.');
+    }
+
+    setScreen('home');
+  }
+
+  useEffect(() => {
+    async function boot() {
+      try {
+        await initializeDatabase();
+        await seedDatabase();
+
+        const conta = await loadSession();
+
+        if (conta) {
+          await enter(conta);
+        } else {
+          setScreen('login');
+        }
+      } catch (error) {
+        console.error('Erro ao iniciar o banco:', error);
+        Alert.alert('Erro', 'Não foi possível abrir o aplicativo.');
+      } finally {
+        setBooting(false);
+      }
+    }
+
+    boot();
+  }, []);
+
+  // ── Entrada ───────────────────────────────────────────────────────────────
+
+  async function submitLogin() {
+    if (authBusy) return;
+
+    setAuthBusy(true);
+    setLoginError(null);
+
+    try {
+      const conta = await signIn(loginEmail, loginPassword);
+
+      setLoginPassword('');
+      await enter(conta);
+    } catch (error) {
+      setLoginError(
+        error instanceof Error ? error.message : 'Não foi possível entrar.'
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  function openInvite() {
+    setInviteCode('');
+    setInviteBlock('');
+    setInviteApartment('');
+    setInviteError(null);
+    setScreen('invite');
+  }
+
+  // The code is checked before the form opens, so a wrong code is answered on
+  // the screen that asked for it instead of after the resident types
+  // everything else.
+  async function submitInvite() {
+    if (authBusy) return;
+
+    setAuthBusy(true);
+    setInviteError(null);
+
+    try {
+      if (!inviteBlock.trim() || !inviteApartment.trim()) {
+        throw new Error('Informe o bloco e o apartamento onde você mora.');
+      }
+
+      const convite = await checkInvite(inviteCode);
+
+      setInvitedCondominium(convite.nomeCondominio);
+      setSignupName('');
+      setSignupEmail('');
+      setSignupPassword('');
+      setSignupError(null);
+      setScreen('signup');
+    } catch (error) {
+      setInviteError(
+        error instanceof Error ? error.message : 'Não foi possível validar o código.'
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function submitSignup() {
+    if (authBusy) return;
+
+    setAuthBusy(true);
+    setSignupError(null);
+
+    try {
+      const conta = await signUp({
+        codigo: inviteCode,
+        nome: signupName,
+        email: signupEmail,
+        senha: signupPassword,
+        bloco: inviteBlock,
+        apartamento: inviteApartment,
+      });
+
+      setSignupPassword('');
+      await enter(conta);
+    } catch (error) {
+      setSignupError(
+        error instanceof Error ? error.message : 'Não foi possível criar a conta.'
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  // The waiting screen's only action: ask the row again. The manager may have
+  // confirmed it a minute ago.
+  async function checkConfirmation() {
+    if (!account || authBusy) return;
+
+    setAuthBusy(true);
+
+    try {
+      const atualizada = await refreshAccount(account.session);
+
+      if (!atualizada) {
+        await signOut();
+        return;
+      }
+
+      if (atualizada.status === 'CONFIRMADO') {
+        await enter(atualizada);
+        return;
+      }
+
+      setAccount(atualizada);
+
+      Alert.alert(
+        'Ainda aguardando',
+        atualizada.status === 'RECUSADO'
+          ? 'O síndico não confirmou este cadastro. Procure a administração do prédio.'
+          : 'O síndico ainda não confirmou sua unidade.'
+      );
+    } catch (error) {
+      report('Erro', error, 'Não foi possível verificar seu cadastro.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function signOut() {
+    try {
+      await clearSession();
+    } catch (error) {
+      console.error('Erro ao sair da conta:', error);
+    }
+
+    setAccount(null);
+    setProducts([]);
+    setOrders([]);
+    setSellerOrders([]);
+    setSellerProducts([]);
+    setChats([]);
+    setChatMessages([]);
+    setSelectedChat(null);
+    setCart([]);
+    setPendingResidents([]);
+    setConfirmedResidents([]);
+    setInvite(null);
+    setLoginEmail('');
+    setLoginPassword('');
+    setLoginError(null);
+    setScreen('login');
+  }
+
+  function confirmSignOut() {
+    Alert.alert('Sair da conta', 'Você vai precisar entrar de novo.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Sair', style: 'destructive', onPress: () => void signOut() },
+    ]);
+  }
+
+  // ── Síndico ───────────────────────────────────────────────────────────────
+
+  async function loadResidents() {
+    try {
+      const session = current();
+
+      setPendingResidents(await getResidents(session, 'PENDENTE'));
+      setConfirmedResidents(await getResidents(session, 'CONFIRMADO'));
+      setInvite(await getActiveInvite(session));
+    } catch (error) {
+      report('Erro', error, 'Não foi possível carregar os moradores.');
+    }
+  }
+
+  function openResidents() {
+    setScreen('residents');
+    void loadResidents();
+  }
+
+  async function decideResident(
+    morador: Resident,
+    status: 'CONFIRMADO' | 'RECUSADO'
+  ) {
+    try {
+      await setResidentStatus(current(), morador.id, status);
+      await loadResidents();
+
+      Alert.alert(
+        status === 'CONFIRMADO' ? 'Morador confirmado' : 'Cadastro recusado',
+        status === 'CONFIRMADO'
+          ? `${morador.nome} já pode usar o app.`
+          : `${morador.nome} não terá acesso ao condomínio.`
+      );
+    } catch (error) {
+      report('Erro', error, 'Não foi possível atualizar o morador.');
+    }
+  }
+
+  async function renewInvite() {
+    try {
+      const novo = await createInvite(current(), await generateInviteCode());
+
+      setInvite(novo);
+
+      Alert.alert(
+        'Código novo',
+        `O código agora é ${novo.codigo}. O anterior parou de valer.`
+      );
+    } catch (error) {
+      report('Erro', error, 'Não foi possível gerar um código.');
+    }
+  }
+
+  // ── Vendedor ──────────────────────────────────────────────────────────────
+
   async function loadSellerOrders() {
     try {
-      const vendedorId = await getDemoSellerId();
-      const pedidos = await getOrdersBySeller(vendedorId);
-
-      setSellerOrders(pedidos);
+      setSellerOrders(await getOrdersBySeller(current()));
     } catch (error) {
-      console.error('Erro ao carregar pedidos do vendedor:', error);
-      Alert.alert('Erro', 'Não foi possível carregar os pedidos recebidos.');
+      report('Erro', error, 'Não foi possível carregar os pedidos recebidos.');
     }
   }
 
   async function loadSellerProducts() {
     try {
-      const vendedorId = await getDemoSellerId();
-      const data = await getProductsBySeller(vendedorId);
+      const session = current();
 
-      setSellerProducts(data);
-      setSellerRating(await getSellerRating(vendedorId));
+      setSellerProducts(await getProductsBySeller(session, session.usuarioId));
+      setSellerRating(await getSellerRating(session, session.usuarioId));
     } catch (error) {
-      console.error('Erro ao carregar produtos do vendedor:', error);
-      Alert.alert('Erro', 'Não foi possível carregar seus produtos.');
+      report('Erro', error, 'Não foi possível carregar seus produtos.');
     }
   }
 
   async function saveSellerProduct() {
     try {
-      const vendedorId = await getDemoSellerId();
-      const ids = await getDemoOrderIds();
+      const session = current();
 
       if (!productTitle.trim()) {
         Alert.alert('Atenção', 'Informe o nome do produto.');
@@ -166,18 +485,15 @@ export function useAppState() {
       }
 
       if (editingProductId !== null) {
-        await updateProduct({
+        await updateProduct(session, {
           produtoId: editingProductId,
-          vendedorId,
           titulo: productTitle,
           descricao: productDescription,
           preco,
           fotoUrl: productImage,
         });
       } else {
-        await createProduct({
-          vendedorId,
-          condominioId: ids.condominioId,
+        await createProduct(session, {
           titulo: productTitle,
           descricao: productDescription,
           preco,
@@ -186,21 +502,19 @@ export function useAppState() {
       }
 
       await loadSellerProducts();
+      await loadShowcase(session);
 
-  setProductTitle('');
-  setProductDescription('');
-  setProductPrice('');
-  setProductImage('');
-  setEditingProductId(null);
+      setProductTitle('');
+      setProductDescription('');
+      setProductPrice('');
+      setProductImage('');
+      setEditingProductId(null);
 
-  setScreen('sellerProfile');
+      setScreen('sellerProfile');
 
-  Alert.alert('Sucesso', 'Produto salvo com sucesso.');
+      Alert.alert('Sucesso', 'Produto salvo com sucesso.');
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        error instanceof Error ? error.message : 'Não foi possível salvar o produto.'
-      );
+      report('Erro', error, 'Não foi possível salvar o produto.');
     }
   }
 
@@ -209,28 +523,21 @@ export function useAppState() {
       'Desativar produto',
       'Tem certeza de que deseja desativar este produto?',
       [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
+        { text: 'Cancelar', style: 'cancel' },
         {
           text: 'Desativar',
           style: 'destructive',
           onPress: async () => {
             try {
-              const vendedorId = await getDemoSellerId();
+              const session = current();
 
-              await deactivateProduct(produtoId, vendedorId);
+              await deactivateProduct(session, produtoId);
               await loadSellerProducts();
+              await loadShowcase(session);
 
               Alert.alert('Sucesso', 'Produto desativado.');
             } catch (error) {
-              Alert.alert(
-                'Erro',
-                error instanceof Error
-                  ? error.message
-                  : 'Não foi possível desativar o produto.'
-              );
+              report('Erro', error, 'Não foi possível desativar o produto.');
             }
           },
         },
@@ -238,42 +545,123 @@ export function useAppState() {
     );
   }
 
-  async function loadChats() {
+  async function loadSellerSummary() {
     try {
-      const ids = await getDemoOrderIds();
-      const pedidos = await getOrders(ids.compradorId);
+      const session = current();
+      const now = new Date();
 
-      const conversas = await Promise.all(
-        pedidos.map(async (pedido) => {
-          const mensagens = await getMessagesByOrderForParticipant(
-            pedido.id,
-            ids.compradorId
-          );
+      setMonthlySales(await getSellerMonthlySales(session, now.getFullYear()));
 
-          const ultimaMensagem = mensagens[mensagens.length - 1];
+      const startOfDay = new Date(now);
+      startOfDay.setUTCHours(3, 0, 0, 0);
 
-          return {
-            id: pedido.id,
-            pedidoId: pedido.id,
-            name: pedido.seller,
-            preview: ultimaMensagem
-              ? ultimaMensagem.texto_mensagem
-              : pedido.product,
-            time: ultimaMensagem
-              ? new Date(ultimaMensagem.data_envio).toLocaleTimeString(
-                  'pt-BR',
-                  { hour: '2-digit', minute: '2-digit' }
-                )
-              : '',
-            viewerId: ids.compradorId,
-          };
-        })
+      if (startOfDay.getTime() > now.getTime()) {
+        startOfDay.setUTCDate(startOfDay.getUTCDate() - 1);
+      }
+
+      const endOfDay = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000);
+
+      const startOfMonth = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 3, 0, 0, 0)
       );
 
-      setChats(conversas);
+      const endOfMonth = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 3, 0, 0, 0)
+      );
+
+      const summary = await getSellerSalesSummary(session);
+
+      const daily = await getSellerSalesByPeriod(
+        session,
+        startOfDay.toISOString(),
+        endOfDay.toISOString()
+      );
+
+      const monthly = await getSellerSalesByPeriod(
+        session,
+        startOfMonth.toISOString(),
+        endOfMonth.toISOString()
+      );
+
+      setSalesSummary(summary);
+      setDailyRevenue(daily.faturamentoTotal);
+      setMonthlyRevenue(monthly.faturamentoTotal);
+      setRecentSales(await getSellerRecentSales(session, 5));
     } catch (error) {
-      console.error('Erro ao carregar conversas:', error);
-      Alert.alert('Erro', 'Não foi possível carregar as conversas.');
+      report('Erro no dashboard', error, 'Não foi possível carregar o dashboard.');
+    }
+  }
+
+  async function advance(id: number) {
+    try {
+      const order = sellerOrders.find((item) => item.id === id);
+
+      if (!order) {
+        throw new Error('Pedido não encontrado.');
+      }
+
+      const proximo: Record<string, string> = {
+        PENDENTE: 'ACEITO',
+        ACEITO: 'EM_PREPARO',
+        EM_PREPARO: 'A_CAMINHO',
+        A_CAMINHO: 'FINALIZADO',
+      };
+
+      const nextStatus = proximo[order.status_entrega];
+
+      if (!nextStatus) {
+        throw new Error('Este pedido não pode avançar de status.');
+      }
+
+      const session = current();
+
+      await updateOrderStatus(session, id, nextStatus);
+      await loadSellerOrders();
+      await loadSellerSummary();
+      await loadOrders(session);
+
+      Alert.alert('Sucesso', 'Status atualizado com sucesso!');
+    } catch (error) {
+      report('Erro', error, 'Não foi possível atualizar o pedido.');
+    }
+  }
+
+  // ── Comprador ─────────────────────────────────────────────────────────────
+
+  function add(p: Product) {
+    setCart((c) => [...c, p]);
+    Alert.alert('Produto adicionado', `${p.name} foi adicionado ao carrinho.`);
+  }
+
+  async function checkout() {
+    if (!cart.length) {
+      Alert.alert('Carrinho vazio', 'Adicione um produto antes de finalizar.');
+      return;
+    }
+
+    try {
+      const session = current();
+
+      const pedidoId = await createOrder(session, {
+        janelaHorario: 'A combinar',
+        itens: cart.map((p) => ({
+          produtoId: p.id,
+          quantidade: 1,
+          precoUnitario: p.price,
+        })),
+      });
+
+      // Relê do banco em vez de montar o pedido na mão: assim a data e o
+      // vendedor vêm da linha real, e a conversa nova entra na lista.
+      await loadOrders(session);
+      await loadChats(session);
+
+      setCart([]);
+      setScreen('orders');
+
+      Alert.alert('Pedido realizado', `Pedido #${pedidoId} salvo no banco.`);
+    } catch (error) {
+      report('Erro', error, 'Não foi possível salvar o pedido.');
     }
   }
 
@@ -290,226 +678,62 @@ export function useAppState() {
     setReviewSaving(true);
 
     try {
-      const ids = await getDemoOrderIds();
+      const session = current();
 
-      await createReview({
+      await createReview(session, {
         pedidoId: reviewOrder.id,
-        compradorId: ids.compradorId,
         vendedorId: reviewOrder.sellerId,
         nota: reviewScore,
         comentario: reviewComment,
       });
 
-      await loadOrders();
+      await loadOrders(session);
 
       setReviewOrder(null);
       setScreen('orders');
 
       Alert.alert('Avaliação enviada', 'Obrigado por avaliar este pedido.');
     } catch (error) {
-      // createReview já valida nota, dono do pedido, status e avaliação repetida;
-      // a mensagem dele é a que o usuário precisa ler.
-      Alert.alert(
-        'Não foi possível avaliar',
-        error instanceof Error
-          ? error.message
-          : 'Tente de novo em instantes.'
-      );
+      // createReview já valida nota, dono do pedido, status e avaliação
+      // repetida; a mensagem dele é a que o usuário precisa ler.
+      report('Não foi possível avaliar', error, 'Tente de novo em instantes.');
     } finally {
       setReviewSaving(false);
     }
   }
 
+  // ── Conversas ─────────────────────────────────────────────────────────────
+
   function openChats() {
     setScreen('chat');
-    loadChats();
+    void loadChats();
   }
 
   async function openSellerConversation(pedido: {
     id: number;
     nome_comprador: string;
   }) {
-    try {
-      const vendedorId = await getDemoSellerId();
-
-      await loadConversation({
-        id: pedido.id,
-        pedidoId: pedido.id,
-        name: pedido.nome_comprador,
-        preview: '',
-        time: '',
-        viewerId: vendedorId,
-      });
-    } catch (error) {
-      console.error('Erro ao abrir a conversa do pedido:', error);
-      Alert.alert('Erro', 'Não foi possível abrir a conversa deste pedido.');
-    }
+    await loadConversation({
+      id: pedido.id,
+      pedidoId: pedido.id,
+      name: pedido.nome_comprador,
+      preview: '',
+      time: '',
+    });
   }
 
   async function loadConversation(chat: Chat) {
     try {
       const mensagens = await getMessagesByOrderForParticipant(
-        chat.pedidoId,
-        chat.viewerId
+        current(),
+        chat.pedidoId
       );
 
-      setCurrentUserId(chat.viewerId);
       setChatMessages(mensagens);
       setSelectedChat(chat);
       setScreen('conversation');
     } catch (error) {
-      console.error('Erro ao carregar mensagens:', error);
-      Alert.alert('Erro', 'Não foi possível carregar as mensagens.');
-    }
-  }
-
-  async function loadSellerSummary() {
-    
-  try {
-    const vendedorId = await getDemoSellerId();
-
-  const anoAtual = new Date().getFullYear();
-  const monthlyData = await getSellerMonthlySales(vendedorId, anoAtual);
-  setMonthlySales(monthlyData);
-    const now = new Date();
-
-    const startOfDay = new Date(now);
-    startOfDay.setUTCHours(3, 0, 0, 0);
-
-    if (startOfDay.getTime() > now.getTime()) {
-      startOfDay.setUTCDate(startOfDay.getUTCDate() - 1);
-    }
-
-    const endOfDay = new Date(
-      startOfDay.getTime() + 24 * 60 * 60 * 1000
-    );
-
-
-      const year = now.getUTCFullYear();
-      const month = now.getUTCMonth();
-
-      const startOfMonth = new Date(
-        Date.UTC(year, month, 1, 3, 0, 0, 0)
-      );
-
-      const endOfMonth = new Date(
-        Date.UTC(year, month + 1, 1, 3, 0, 0, 0)
-      );
-
-      const summary = await getSellerSalesSummary(vendedorId);
-
-      const daily = await getSellerSalesByPeriod(
-        vendedorId,
-        startOfDay.toISOString(),
-        endOfDay.toISOString()
-      );
-
-      const monthly = await getSellerSalesByPeriod(
-        vendedorId,
-        startOfMonth.toISOString(),
-        endOfMonth.toISOString()
-      );
-
-      setSalesSummary(summary);
-  setDailyRevenue(daily.faturamentoTotal);
-  setMonthlyRevenue(monthly.faturamentoTotal);
-
-  const sales = await getSellerRecentSales(vendedorId, 5);
-  setRecentSales(sales);
-    } catch (error) {
-      console.error('ERRO NO DASHBOARD:', error);
-      Alert.alert(
-        'Erro no dashboard',
-        error instanceof Error ? error.message : String(error)
-      );
-    }
-  }
-
-  function add(p:Product){
-    setCart(c=>[...c,p]);
-    Alert.alert('Produto adicionado',`${p.name} foi adicionado ao carrinho.`);
-   }
-
-   
-  async function checkout() {
-    if (!cart.length) {
-      Alert.alert('Carrinho vazio', 'Adicione um produto antes de finalizar.');
-      return;
-    }
-
-    try {
-      const ids = await getDemoOrderIds();
-
-      const pedidoId = await createOrder({
-        compradorId: ids.compradorId,
-        condominioId: ids.condominioId,
-        janelaHorario: 'A combinar',
-        itens: cart.map((p) => ({
-          produtoId: p.id,
-          quantidade: 1,
-          precoUnitario: p.price,
-        })),
-      });
-
-      // Relê do banco em vez de montar o pedido na mão: assim a data e o vendedor
-      // vêm da linha real, e a conversa nova entra na lista de mensagens.
-      await loadOrders();
-      await loadChats();
-
-      setCart([]);
-      setScreen('orders');
-
-      Alert.alert(
-        'Pedido realizado',
-        `Pedido #${pedidoId} salvo com sucesso no banco de dados.`
-      );
-    } catch (error) {
-      console.error('Erro ao salvar pedido:', error);
-      Alert.alert(
-        'Erro',
-        'Não foi possível salvar o pedido. Confira o terminal.'
-      );
-    }
-  }
-
-
-    async function advance(id: number) {
-    try {
-      const order = sellerOrders.find((item) => item.id === id);
-
-      if (!order) {
-        throw new Error('Pedido não encontrado.');
-      }
-
-      let nextStatus: string;
-
-      if (order.status_entrega === 'PENDENTE') {
-        nextStatus = 'ACEITO';
-      } else if (order.status_entrega === 'ACEITO') {
-        nextStatus = 'EM_PREPARO';
-      } else if (order.status_entrega === 'EM_PREPARO') {
-        nextStatus = 'A_CAMINHO';
-      } else if (order.status_entrega === 'A_CAMINHO') {
-        nextStatus = 'FINALIZADO';
-      } else {
-        throw new Error('Este pedido não pode avançar de status.');
-      }
-
-      const vendedorId = await getDemoSellerId();
-
-      await updateOrderStatus(id, vendedorId, nextStatus);
-      await loadSellerOrders();
-      await loadSellerSummary();
-      await loadOrders();
-
-      Alert.alert('Sucesso', 'Status atualizado com sucesso!');
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível atualizar o pedido.';
-
-      Alert.alert('Erro', errorMessage);
+      report('Erro', error, 'Não foi possível carregar as mensagens.');
     }
   }
 
@@ -517,40 +741,44 @@ export function useAppState() {
     if (!message.trim() || !selectedChat) return;
 
     try {
-      const textoEnviado = message.trim();
+      const session = current();
 
-      await sendMessageToDatabase({
+      await sendMessageToDatabase(session, {
         pedidoId: selectedChat.pedidoId,
-        remetenteId: selectedChat.viewerId,
-        texto: textoEnviado,
+        texto: message.trim(),
       });
 
-      const mensagensAtualizadas = await getMessagesByOrderForParticipant(
-        selectedChat.pedidoId,
-        selectedChat.viewerId
+      setChatMessages(
+        await getMessagesByOrderForParticipant(session, selectedChat.pedidoId)
       );
-
-      setChatMessages(mensagensAtualizadas);
       setMessage('');
-      await loadChats();
+      await loadChats(session);
     } catch (error) {
-      console.error('Erro ao enviar mensagem:', error);
-      Alert.alert('Erro', 'Não foi possível enviar a mensagem.');
+      report('Erro', error, 'Não foi possível enviar a mensagem.');
     }
   }
 
-
-
   return {
+    booting, account, isSindico, currentUserId,
     screen, setScreen, search, setSearch, cart, orders, sellerOrders,
     message, setMessage, products, activeSellerProducts, filtered,
     productTitle, setProductTitle, productDescription, setProductDescription,
     productPrice, setProductPrice, productImage, setProductImage,
     editingProductId, setEditingProductId,
     recentSales, salesSummary, dailyRevenue, monthlyRevenue, monthlySales,
-    selectedChat, chatMessages, currentUserId, chats, sellerRating,
+    selectedChat, chatMessages, chats, sellerRating,
     reviewOrder, reviewScore, setReviewScore, reviewComment, setReviewComment,
     reviewSaving,
+    loginEmail, setLoginEmail, loginPassword, setLoginPassword, loginError,
+    authBusy, submitLogin, openInvite,
+    inviteCode, setInviteCode, inviteBlock, setInviteBlock,
+    inviteApartment, setInviteApartment, inviteError, submitInvite,
+    invitedCondominium,
+    signupName, setSignupName, signupEmail, setSignupEmail,
+    signupPassword, setSignupPassword, signupError, submitSignup,
+    checkConfirmation, confirmSignOut,
+    pendingResidents, confirmedResidents, invite, openResidents,
+    decideResident, renewInvite,
     loadSellerOrders, loadSellerProducts, saveSellerProduct,
     handleDeactivateSellerProduct, openReview, submitReview, openChats,
     openSellerConversation, loadConversation, loadSellerSummary,

@@ -41,7 +41,7 @@ export function EmptyState({ icon = 'cube-outline', title, message, action }: Pr
           onPress={action.onPress}
           variant="ghost"
           size="sm"
-          style={{ marginTop: spacing.xs }}
+          style={{ marginTop: spacing.xs, alignSelf: 'center' }}
         />
       )}
     </View>
