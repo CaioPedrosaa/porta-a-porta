@@ -76,9 +76,9 @@ export type TypeRole = keyof typeof typeInk;
 export const type: Record<TypeRole, TextStyle> = {
   screen: { fontFamily: DISPLAY_600, fontSize: 30, lineHeight: 36, letterSpacing: -0.75 },
   store: { fontFamily: DISPLAY_600, fontSize: 20, lineHeight: 26, letterSpacing: -0.5 },
-  nav: { fontFamily: BODY[500], fontSize: 16.5 },
+  nav: { fontFamily: BODY[500], fontSize: 16.5, lineHeight: 21 },
   item: { fontFamily: BODY[500], fontSize: 15.5, lineHeight: 20 },
-  price: { fontFamily: BODY[600], fontSize: 16, fontVariant: ['tabular-nums'] },
+  price: { fontFamily: BODY[600], fontSize: 16, lineHeight: 21, fontVariant: ['tabular-nums'] },
   body: { fontFamily: BODY[300], fontSize: 14.5, lineHeight: 21 },
   meta: { fontFamily: BODY[400], fontSize: 12.5, lineHeight: 17 },
   sec: {
