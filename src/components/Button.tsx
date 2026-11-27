@@ -104,7 +104,12 @@ export function Button({
             <Text
               role="lbl"
               tone={pressed ? skin.pressedFg : skin.fg}
-              style={{ ...weight(600), fontSize: size === 'sm' ? 13 : 15 }}
+              style={{
+                ...weight(600),
+                // HIG: Footnote is 13/18, Subhead 15/20 -- the leading follows the size.
+                fontSize: size === 'sm' ? 13 : 15,
+                lineHeight: size === 'sm' ? 18 : 20,
+              }}
             >
               {title}
             </Text>

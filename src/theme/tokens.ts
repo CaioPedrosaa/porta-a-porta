@@ -84,10 +84,11 @@ export const type: Record<TypeRole, TextStyle> = {
   sec: {
     fontFamily: BODY[600],
     fontSize: 11.5,
+    lineHeight: 14,
     letterSpacing: 1.38,
     textTransform: 'uppercase',
   },
-  lbl: { fontFamily: BODY[400], fontSize: 15 },
+  lbl: { fontFamily: BODY[400], fontSize: 15, lineHeight: 20 },
 };
 
 // 150-250 ms on most transitions; motion communicates state and nothing else
