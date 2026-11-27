@@ -1,4 +1,5 @@
 import React from 'react';
+import { TextInput } from 'react-native';
 import { act, create } from 'react-test-renderer';
 
 // expo-asset nao esta instalado, e o teste nao e sobre a fonte de icones:
@@ -13,7 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { ChatScreen, InviteScreen, LoginScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
+import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
 import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
@@ -137,5 +138,42 @@ describe('chat screens render with an empty AppState', () => {
     expect(texts(empty)).toEqual(
       expect.arrayContaining(['Nenhuma conversa ainda', 'Cada pedido abre uma conversa com quem cozinhou.']),
     );
+  });
+});
+
+describe('conversation screen renders with an empty AppState', () => {
+  const chat = { id: 3, pedidoId: 12, name: 'Marta Souza', preview: 'Já saiu do forno', time: '14:05' };
+  const msg = (id: number, remetente_id: number, texto_mensagem: string) => ({
+    id,
+    pedido_id: 12,
+    remetente_id,
+    nome_remetente: 'Fulano',
+    texto_mensagem,
+    data_envio: '2026-11-27T14:05:00.000Z',
+  });
+
+  it('ConversationScreen', () => {
+    const app = makeAppState({
+      screen: 'conversation',
+      selectedChat: chat,
+      currentUserId: 1,
+      chatMessages: [msg(1, 1, 'Pode deixar na portaria?'), msg(2, 2, 'Pode sim')],
+    });
+    const tree = render(<ConversationScreen app={app} chat={chat} />);
+
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Pode deixar na portaria?', 'Pode sim']));
+    expect(tree.root.findByType(TextInput).props.placeholder).toBe('Digite uma mensagem...');
+
+    // An empty draft cannot be sent; a typed one can, and sending is the app's handler.
+    const send = tree.root.findByType(Button);
+    expect(send.props.accessibilityLabel).toBe('Enviar mensagem');
+    expect(send.props.disabled).toBe(true);
+
+    const drafted = makeAppState({ screen: 'conversation', selectedChat: chat, message: 'Obrigado' });
+    const withDraft = render(<ConversationScreen app={drafted} chat={chat} />);
+    const sendDraft = withDraft.root.findByType(Button);
+    expect(sendDraft.props.disabled).toBe(false);
+    sendDraft.props.onPress();
+    expect(drafted.handleSendMessage).toHaveBeenCalledTimes(1);
   });
 });
