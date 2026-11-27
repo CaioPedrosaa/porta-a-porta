@@ -9,3 +9,12 @@ npm-debug.log*
 .DS_Store
 coverage/
 npm
+# Material interno de trabalho (instrucoes de agente, design, docs) - nao e entrega
+CLAUDE.md
+DESIGN.md
+docs/
+# Material da faculdade e referencia de UI - fica local, nao entra no repo
+IMG_*.PNG
+IMG_*.png
+*.pdf
+*.docx
