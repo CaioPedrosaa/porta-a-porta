@@ -31,7 +31,10 @@
     "jest-expo": "~57.0.5"
   },
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "testMatch": [
+      "**/__tests__/**/*.test.[jt]s?(x)"
+    ]
   },
   "overrides": {
     "react-dom": "19.2.3"
