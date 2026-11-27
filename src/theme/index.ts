@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { useColorScheme, type ColorValue } from 'react-native';
 
 import { brand } from './brand';
 import { colors } from './colors';
@@ -18,7 +18,7 @@ import type { Scheme } from './palette';
 export { palette, type Scheme } from './palette';
 export { contrast, contrastPairs, type ContrastPair } from './contrast';
 export { type TypeRole } from './tokens';
-export { indent, spacing, radius, touchTarget };
+export { indent, spacing, radius, touchTarget, hairline, motion, type as typeScale };
 
 // useColorScheme() is called inside the hook instead of read once: on Android
 // PlatformColor does not re-evaluate on its own when the theme changes, and
@@ -42,3 +42,33 @@ export function useTheme() {
 }
 
 export type Theme = ReturnType<typeof useTheme>;
+
+// Every colour a component may ask for by name. Chrome tokens come from
+// PlatformColor, brand and status from hex -- the caller does not need to know
+// which, only the role the colour plays.
+export type Tone =
+  | 'ink'
+  | 'ink2'
+  | 'ink3'
+  | 'surface'
+  | 'surface2'
+  | 'surface3'
+  | 'line'
+  | 'brand'
+  | 'brandSoft'
+  | 'inkOn'
+  | 'ok'
+  | 'okSoft'
+  | 'wait'
+  | 'waitSoft'
+  | 'go'
+  | 'goSoft'
+  | 'stop'
+  | 'stopSoft'
+  | 'gold';
+
+export function toneColor(theme: Theme, name: Tone): ColorValue {
+  return name in theme.colors
+    ? theme.colors[name as keyof Theme['colors']]
+    : (theme[name as Exclude<Tone, keyof Theme['colors']>] as ColorValue);
+}
