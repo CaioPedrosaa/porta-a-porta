@@ -193,6 +193,8 @@ const filtered = products.filter(p =>
   p.name.toLowerCase().includes(search.toLowerCase())
 );
 
+const activeSellerProducts = sellerProducts.filter(p => p.status === 'ATIVO');
+
 
 async function loadOrders() {
   try {
@@ -849,152 +851,158 @@ async function handleSendMessage() {
     }
 
     {screen==='sellerProfile'&&
-     <ScrollView contentContainerStyle={s.content}>
+     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
       <Back title="Perfil do vendedor" onPress={()=>setScreen('profile')}/>
 
-      <View style={s.sellerProfileHero}>
-       <View style={s.logoCircle}>
-        <Ionicons name="storefront" size={42} color="#fff"/>
-       </View>
-
-       <Text style={s.sellerBig}>Padaria da dona Roberta</Text>
-       <Text style={s.sellerRating}>
-        {sellerRating.totalAvaliacoes === 0
-         ? 'Sem avaliações ainda'
-         : `★ ${sellerRating.media.toFixed(1).replace('.', ',')} • ${
-            sellerRating.totalAvaliacoes === 1
-             ? '1 avaliação'
-             : `${sellerRating.totalAvaliacoes} avaliações`
-           }`}
+      <View style={{alignItems:'center',gap:spacing.xs,paddingHorizontal:spacing.lg}}>
+       <Avatar size="hero" icon="storefront"/>
+       <Text role="store" style={{marginTop:spacing.sm,textAlign:'center'}}>
+        Padaria da dona Roberta
        </Text>
-       <Text style={s.sellerAddress}>Bloco A • funciona de 08h às 19h</Text>
+       {sellerRating.totalAvaliacoes === 0
+        ? <Text role="body">Sem avaliações ainda</Text>
+        : <View style={{flexDirection:'row',alignItems:'center',gap:spacing.xs}}>
+           <Ionicons name="star" size={15} color={t.gold as string}/>
+           <Text role="body">
+            {`${sellerRating.media.toFixed(1).replace('.', ',')} • ${
+              sellerRating.totalAvaliacoes === 1
+               ? '1 avaliação'
+               : `${sellerRating.totalAvaliacoes} avaliações`
+             }`}
+           </Text>
+          </View>
+       }
+       <Text role="meta">Bloco A • funciona de 08h às 19h</Text>
       </View>
 
-      <Text style={s.sectionTitle}>Sobre a loja</Text>
-
-      <View style={s.infoCard}>
-       <Text style={s.infoText}>
-        Produtos artesanais preparados pelos moradores do condomínio. Faça seu pedido e combine a retirada ou entrega pelo chat.
-       </Text>
-      </View>
-
-      <Text style={s.sectionTitle}>Pedidos recebidos</Text>
-
-{sellerOrders.length === 0 ? (
-  <View style={s.infoCard}>
-    <Text style={s.infoText}>
-      Nenhum pedido recebido até o momento.
-    </Text>
-  </View>
-) : (
-  sellerOrders.map((pedido) => (
-    <View style={s.infoCard} key={pedido.id}>
-      <Text style={s.productName}>
-        Pedido #{pedido.id}
+      <SectionHeader title="Sobre a loja"/>
+      <Text role="body" style={{paddingHorizontal:spacing.lg}}>
+       Produtos artesanais preparados pelos moradores do condomínio. Faça seu pedido e combine a retirada ou entrega pelo chat.
       </Text>
 
-      <Text style={s.infoText}>
-        Cliente: {pedido.nome_comprador}
-      </Text>
+      <SectionHeader title="Pedidos recebidos"/>
+      <List
+       empty={
+        <EmptyState
+         icon="receipt-outline"
+         title="Nenhum pedido recebido"
+         message="Quando um vizinho pedir, ele aparece aqui."
+        />
+       }
+      >
+       {sellerOrders.map((pedido,i)=>
+        <ListRow
+         key={pedido.id}
+         title={`Pedido #${pedido.id}`}
+         subtitle={pedido.produtos}
+         meta={`${pedido.nome_comprador} • ${pedido.bloco_unidade}`}
+         right={<Price value={pedido.total}/>}
+         last={i===sellerOrders.length-1}
+        >
+         <View style={{gap:spacing.sm,marginTop:spacing.xs,alignItems:'flex-start'}}>
+          <StatusPill status={pedido.status_entrega}/>
 
-      <Text style={s.infoText}>
-        Unidade: {pedido.bloco_unidade}
-      </Text>
+          <View style={{flexDirection:'row',gap:spacing.sm,flexWrap:'wrap'}}>
+           {pedido.status_entrega!=='FINALIZADO'&&
+            <Button
+             title="Avançar status"
+             size="sm"
+             accessibilityLabel={`Avançar o status do pedido ${pedido.id}`}
+             onPress={()=>advance(pedido.id)}
+            />
+           }
 
-      <Text style={s.infoText}>
-        Produtos: {pedido.produtos}
-      </Text>
+           <Button
+            title="Conversar"
+            variant="ghost"
+            size="sm"
+            accessibilityLabel={`Conversar com ${pedido.nome_comprador} sobre o pedido ${pedido.id}`}
+            onPress={()=>openSellerConversation(pedido)}
+           />
+          </View>
+         </View>
+        </ListRow>
+       )}
+      </List>
 
-     <Text style={s.infoText}>
-  Total: {money(pedido.total)}
-</Text>
-
-<Text style={s.infoText}>
-  Status: {pedido.status_entrega}
-</Text>
-
-{pedido.status_entrega !== 'FINALIZADO' && (
-  <Pressable
-    style={s.redWide}
-    onPress={() => advance(pedido.id)}
-  >
-    <Text style={s.white}>Avançar status do pedido</Text>
-  </Pressable>
-)}
-
-<Pressable
-  style={s.gray}
-  accessibilityLabel={`Conversar com ${pedido.nome_comprador} sobre o pedido ${pedido.id}`}
-  onPress={() => openSellerConversation(pedido)}
->
-  <Text style={s.grayText}>Conversar com o cliente</Text>
-</Pressable>
-
-</View>
-))
-)}
-      <Text style={s.sectionTitle}>Produtos ativos</Text>
-
-      <Pressable
-  style={s.redWide}
-  onPress={() => {
-    setProductTitle('');
-    setProductDescription('');
-    setProductPrice('');
-    setProductImage('');
-    setEditingProductId(null);
-    setScreen('sellerProductForm');
-  }}
->
-  <Text style={s.white}>+ Adicionar produto</Text>
-</Pressable>
-
-<Text style={{ color: '#777', fontSize: 13, marginBottom: 12 }}>
-  {sellerProducts.filter(p => p.status === 'ATIVO').length}/15 produtos ativos
-</Text>
-
-    {sellerProducts
-  .filter(p => p.status === 'ATIVO')
-  .map(p => (
-    <View style={s.miniProduct} key={p.id}>
-      <Image
-        source={{ uri: p.foto_url ?? undefined }}
-        style={s.miniImg}
+      <SectionHeader
+       title="Produtos ativos"
+       action={{
+        label:'Adicionar',
+        onPress:()=>{
+         setProductTitle('');
+         setProductDescription('');
+         setProductPrice('');
+         setProductImage('');
+         setEditingProductId(null);
+         setScreen('sellerProductForm');
+        },
+       }}
       />
 
-      <View style={{ flex: 1 }}>
-        <Text style={s.productName}>{p.titulo}</Text>
-        <Text style={s.price}>{money(p.preco)}</Text>
-      </View>
+      <Text role="meta" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.sm}}>
+       {activeSellerProducts.length}/15 produtos ativos
+      </Text>
 
-      <View style={{ gap: 8 }}>
-        <Pressable
-          style={s.editButton}
-          onPress={() => {
+      <List
+       empty={
+        <EmptyState
+         icon="pricetag-outline"
+         title="Nenhum produto ativo"
+         message="Cadastre o que você faz para os vizinhos verem."
+         action={{label:'Adicionar produto',onPress:()=>setScreen('sellerProductForm')}}
+        />
+       }
+      >
+       {activeSellerProducts.map((p,i)=>
+        <ListRow
+         key={p.id}
+         title={p.titulo}
+         subtitle={p.descricao??undefined}
+         left={<Avatar uri={p.foto_url} size="thumb" shape="rounded"/>}
+         lead="thumb"
+         right={<Price value={p.preco}/>}
+         last={i===activeSellerProducts.length-1}
+        >
+         <View style={{flexDirection:'row',gap:spacing.sm,marginTop:spacing.sm,flexWrap:'wrap'}}>
+          <Button
+           title="Editar"
+           variant="ghost"
+           size="sm"
+           accessibilityLabel={`Editar ${p.titulo}`}
+           onPress={()=>{
             setProductTitle(p.titulo);
-            setProductDescription(p.descricao ?? '');
-            setProductPrice(String(p.preco).replace('.', ','));
-            setProductImage(p.foto_url ?? '');
+            setProductDescription(p.descricao??'');
+            setProductPrice(String(p.preco).replace('.',','));
+            setProductImage(p.foto_url??'');
             setEditingProductId(p.id);
             setScreen('sellerProductForm');
-          }}
-        >
-          <Text style={s.editButtonText}>Editar</Text>
-        </Pressable>
+           }}
+          />
 
-        <Pressable
-          style={s.deactivateButton}
-          onPress={() => handleDeactivateSellerProduct(p.id)}
-        >
-          <Text style={s.deactivateButtonText}>Desativar</Text>
-        </Pressable>
+          <Button
+           title="Desativar"
+           variant="danger"
+           size="sm"
+           accessibilityLabel={`Desativar ${p.titulo}`}
+           onPress={()=>handleDeactivateSellerProduct(p.id)}
+          />
+         </View>
+        </ListRow>
+       )}
+      </List>
+
+      <View style={{paddingHorizontal:spacing.lg,paddingTop:spacing.xl}}>
+       <Button
+        title="Abrir dashboard de vendas"
+        variant="ghost"
+        wide
+        onPress={()=>{
+         setScreen('sellerDashboard');
+         loadSellerSummary();
+        }}
+       />
       </View>
-    </View>
-  ))}
-
-      <Pressable style={s.redWide} onPress={()=>setScreen('sellerDashboard')}>
-       <Text style={s.white}>Abrir dashboard de vendas</Text>
-      </Pressable>
      </ScrollView>
     }
 
@@ -1481,51 +1489,14 @@ const s=StyleSheet.create({
   borderWidth: 1,
   borderColor: '#ddd',
 },
-editButton: {
-  backgroundColor: '#e9e9e9',
-  paddingVertical: 7,
-  paddingHorizontal: 12,
-  borderRadius: 7,
-  alignItems: 'center',
-},
-
-editButtonText: {
-  color: '#333',
-  fontSize: 11,
-  fontWeight: '800',
-},
-
-deactivateButton: {
-  backgroundColor: '#ffe5e5',
-  paddingVertical: 7,
-  paddingHorizontal: 12,
-  borderRadius: 7,
-  alignItems: 'center',
-},
-
-deactivateButtonText: {
-  color: '#c62828',
-  fontSize: 11,
-  fontWeight: '800',
-},
  content:{padding:18,paddingBottom:100},
  dashboard:{padding:18,paddingBottom:110},
- seller:{fontSize:13,fontWeight:'700',color:'#4b4b4b'},
  productName:{fontSize:17,fontWeight:'800',color:'#333',marginTop:7},
  price:{fontSize:16,fontWeight:'800',color:'#333',marginTop:7},
  white:{color:'#fff',fontWeight:'800',fontSize:12},
- sellerProfileHero:{backgroundColor:'#fff',borderRadius:18,padding:22,alignItems:'center',elevation:2,marginBottom:22},
- logoCircle:{width:82,height:82,borderRadius:41,backgroundColor:'#d94a4a',alignItems:'center',justifyContent:'center',marginBottom:10},
- sellerBig:{fontSize:22,fontWeight:'900',color:'#333',textAlign:'center'},
- sellerRating:{fontSize:15,fontWeight:'800',color:'#555',marginTop:7},
- sellerAddress:{fontSize:13,color:'#777',marginTop:5},
  sectionTitle:{fontSize:20,fontWeight:'900',color:'#333',marginTop:8,marginBottom:10},
  infoCard:{backgroundColor:'#fff',borderRadius:14,padding:15,elevation:1,marginBottom:12},
  infoText:{fontSize:14,lineHeight:21,color:'#555'},
- miniProduct:{backgroundColor:'#fff',borderRadius:13,padding:10,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12},
- miniImg:{width:62,height:62,borderRadius:10},
- gray:{backgroundColor:'#e9e9e9',borderRadius:8,paddingVertical:8,paddingHorizontal:10,elevation:1},
- grayText:{color:'#555',fontWeight:'800',fontSize:10},
  redWide:{backgroundColor:'#e74747',borderRadius:10,paddingVertical:14,alignItems:'center',marginTop:10},
  dashboardTop:{backgroundColor:'#000',borderRadius:14,padding:16,marginBottom:12},
  dashStore:{fontSize:18,fontWeight:'900',color:'#fff'},
