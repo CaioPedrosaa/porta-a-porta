@@ -47,7 +47,8 @@ export default function App(){
  const {
   booting, account, isSindico,
   screen, setScreen, search, setSearch, cart, orders, sellerOrders,
-  message, setMessage, products, activeSellerProducts, filtered,
+  message, setMessage, products, activeSellerProducts,
+  filteredStores, selectedStore, storeMenu, storeLoading, openStore, closeStore,
   productTitle, setProductTitle, productDescription, setProductDescription,
   productPrice, setProductPrice, productImage, setProductImage,
   editingProductId, setEditingProductId,
@@ -120,47 +121,109 @@ export default function App(){
      </Pressable>
     </View>
 
-    {screen==='home'&&
-     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-      <Text role="screen" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.md}}>
-       Produtos da vizinhança
-      </Text>
+    {/* The showcase and the store stay mounted together, and the one behind
+        goes away with `display:'none'` instead of unmounting: an unmounted
+        ScrollView comes back at the top, and coming back from a store has to
+        return the list where it was (plano-p2.md item 10). */}
+    {(screen==='home'||screen==='store')&&
+     <View style={{flex:1,display:screen==='home'?'flex':'none'}}>
+      <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
+       <Text role="screen" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.md}}>
+        Lojas da vizinhança
+       </Text>
 
-      <View style={{paddingHorizontal:spacing.lg,marginBottom:spacing.md}}>
-       <Field
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Buscar produto"
-        accessibilityLabel="Buscar produto"
-        icon="search"
-        shape="pill"
-        autoCorrect={false}
-       />
+       <View style={{paddingHorizontal:spacing.lg}}>
+        <Field
+         value={search}
+         onChangeText={setSearch}
+         placeholder="Buscar loja ou prato"
+         accessibilityLabel="Buscar loja ou prato"
+         icon="search"
+         shape="pill"
+         autoCorrect={false}
+        />
+       </View>
+
+       {!!filteredStores.length&&
+        <SectionHeader
+         title={
+          search
+           ? filteredStores.length===1 ? '1 loja encontrada' : `${filteredStores.length} lojas encontradas`
+           : filteredStores.length===1 ? '1 loja no seu condomínio' : `${filteredStores.length} lojas no seu condomínio`
+         }
+        />
+       }
+
+       <List
+        empty={
+         <EmptyState
+          icon="storefront-outline"
+          title={search?'Nenhuma loja com esse nome':'Nenhuma loja por aqui ainda'}
+          message={
+           search
+            ? 'Procure pelo nome do vizinho ou de um prato do cardápio dele.'
+            : 'Quando um vizinho publicar o primeiro produto, a loja dele aparece aqui.'
+          }
+          action={search?{label:'Limpar busca',onPress:()=>setSearch('')}:undefined}
+         />
+        }
+       >
+        {filteredStores.map((loja,i)=>
+         <ListRow
+          key={loja.id}
+          title={loja.name}
+          subtitle={`${loja.items===1?'1 item':`${loja.items} itens`} • ${loja.unit}`}
+          left={<Avatar icon="storefront"/>}
+          lead="avatar"
+          chevron
+          accessibilityLabel={`Abrir a ${loja.name}, ${loja.items===1?'1 item':`${loja.items} itens`}`}
+          last={i===filteredStores.length-1}
+          onPress={()=>openStore(loja)}
+         >
+          <Rating rating={loja.rating} reviews={loja.reviews}/>
+         </ListRow>
+        )}
+       </List>
+      </ScrollView>
+     </View>
+    }
+
+    {screen==='store'&&selectedStore&&
+     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
+      <Back title="Lojas da vizinhança" onPress={closeStore}/>
+
+      <View style={{flexDirection:'row',gap:spacing.md,paddingHorizontal:spacing.lg,alignItems:'flex-start'}}>
+       <Avatar size="logo" shape="rounded" icon="storefront"/>
+
+       <View style={{flex:1,minWidth:0,gap:spacing.xs}}>
+        <Text role="store">{selectedStore.name}</Text>
+        <Rating rating={selectedStore.rating} reviews={selectedStore.reviews}/>
+        <Text role="meta">{`${selectedStore.unit} • combine a entrega pelo chat`}</Text>
+       </View>
       </View>
 
+      <SectionHeader title="Cardápio"/>
+
       <List
+       loading={storeLoading}
        empty={
         <EmptyState
-         icon="storefront-outline"
-         title={search?'Nada com esse nome':'Nenhum produto por aqui ainda'}
-         message={
-          search
-           ? 'Tente outra palavra ou limpe a busca.'
-           : 'Quando um vizinho publicar algo, aparece aqui.'
-         }
-         action={search?{label:'Limpar busca',onPress:()=>setSearch('')}:undefined}
+         icon="pricetag-outline"
+         title="Essa loja não tem itens no ar"
+         message="Volte à vitrine e escolha outro vizinho."
+         action={{label:'Ver as lojas',onPress:closeStore}}
         />
        }
       >
-       {filtered.map((p,i)=>
+       {storeMenu.map((p,i)=>
         <ListRow
          key={p.id}
          title={p.name}
-         subtitle={p.seller}
+         subtitle={p.description??undefined}
          left={<Avatar uri={p.image||null} size="thumb" shape="rounded"/>}
          lead="thumb"
          right={<Price value={p.price}/>}
-         last={i===filtered.length-1}
+         last={i===storeMenu.length-1}
         >
          <View style={{marginTop:spacing.sm,alignItems:'flex-start'}}>
           <Button
@@ -457,19 +520,7 @@ export default function App(){
        <Text role="store" style={{marginTop:spacing.sm,textAlign:'center'}}>
         {`Loja de ${account.nome}`}
        </Text>
-       {sellerRating.totalAvaliacoes === 0
-        ? <Text role="body">Sem avaliações ainda</Text>
-        : <View style={{flexDirection:'row',alignItems:'center',gap:spacing.xs}}>
-           <Ionicons name="star" size={15} color={t.gold as string}/>
-           <Text role="body">
-            {`${sellerRating.media.toFixed(1).replace('.', ',')} • ${
-              sellerRating.totalAvaliacoes === 1
-               ? '1 avaliação'
-               : `${sellerRating.totalAvaliacoes} avaliações`
-             }`}
-           </Text>
-          </View>
-       }
+       <Rating rating={sellerRating.media} reviews={sellerRating.totalAvaliacoes}/>
        <Text role="meta">{`${account.blocoUnidade} • combine a retirada pelo chat`}</Text>
       </View>
 
@@ -905,6 +956,8 @@ export default function App(){
      active={
       screen==='profile'||screen==='sellerProfile'||screen==='sellerDashboard'||screen==='sellerProductForm'||screen==='residents'
        ? 'profile'
+       : screen==='store'
+       ? 'home'
        : screen==='home'||screen==='orders'||screen==='cart'
        ? screen
        : null
@@ -936,6 +989,25 @@ function Back({title,onPress}:{title:string;onPress:()=>void}){
    <Text role="nav">{title}</Text>
   </View>
  )
+}
+
+
+// The rating, in the one format the app uses, and "Sem avaliações ainda" when
+// there is none -- never a zero, which reads as a bad score instead of an
+// absent one (DESIGN.md section 11).
+function Rating({rating,reviews}:{rating:number|null;reviews:number}){
+ const t = useTheme();
+
+ if (!reviews||rating===null) return <Text role="body">Sem avaliações ainda</Text>;
+
+ return (
+  <View style={{flexDirection:'row',alignItems:'center',gap:spacing.xs}}>
+   <Ionicons name="star" size={15} color={t.gold as string}/>
+   <Text role="body">
+    {`${rating.toFixed(1).replace('.',',')} • ${reviews===1?'1 avaliação':`${reviews} avaliações`}`}
+   </Text>
+  </View>
+ );
 }
 
 

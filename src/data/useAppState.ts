@@ -19,6 +19,7 @@ import {
   getSellerRecentSales,
   getSellerSalesByPeriod,
   getSellerSalesSummary,
+  getStores,
   sendMessage as sendMessageToDatabase,
   setResidentStatus,
   updateOrderStatus,
@@ -39,7 +40,51 @@ import {
 } from '../database/session';
 import { initializeDatabase, seedDatabase } from '../database/setup';
 
-import type { Chat, ChatMessage, Order, Product, Screen, SellerProduct } from './types';
+import type {
+  Chat,
+  ChatMessage,
+  Order,
+  Product,
+  Screen,
+  SellerProduct,
+  Store,
+} from './types';
+
+// Search text, with the accents taken off: the combining marks live in the
+// 0300-036F block once the string is decomposed. Written with the range and
+// not \p{Diacritic} because the property escape is not safe on every Hermes
+// build the app can land on.
+function fold(text: string): string {
+  return text
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+// One shape for a row the cart can take, from either query: the showcase's
+// products and a store's menu have the same columns under different names.
+function asProduct(
+  row: {
+    id: number;
+    titulo: string;
+    descricao: string | null;
+    preco: number;
+    foto_url: string | null;
+  },
+  seller: string,
+  sellerId: number
+): Product {
+  return {
+    id: row.id,
+    seller,
+    sellerId,
+    name: row.titulo,
+    price: row.preco,
+    image: row.foto_url ?? '',
+    description: row.descricao,
+  };
+}
 
 // Everything the screens read and every call that touches the database. The
 // session is the spine: it decides who is logged in, which building the data
@@ -58,6 +103,10 @@ export function useAppState() {
   >([]);
   const [message, setMessage] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
+  const [selectedStore, setSelectedStore] = useState<Store | null>(null);
+  const [storeMenu, setStoreMenu] = useState<Product[]>([]);
+  const [storeLoading, setStoreLoading] = useState(false);
   const [sellerProducts, setSellerProducts] = useState<SellerProduct[]>([]);
   const [productTitle, setProductTitle] = useState('');
   const [productDescription, setProductDescription] = useState('');
@@ -112,9 +161,24 @@ export function useAppState() {
   const [confirmedResidents, setConfirmedResidents] = useState<Resident[]>([]);
   const [invite, setInvite] = useState<ActiveInvite | null>(null);
 
-  const filtered = products.filter((p) =>
-    p.name.toLowerCase().includes(search.toLowerCase())
-  );
+  // The showcase searches stores, but a neighbour types the name of a dish,
+  // not of a store: a store matches by its own name or by any item on its
+  // menu, which `products` already carries. Accents are folded on both sides
+  // -- somebody typing "cafe" on a phone keyboard means "Café coado", and a
+  // plain includes() answers that nothing was found.
+  const term = fold(search);
+
+  const filteredStores = term
+    ? stores.filter(
+        (store) =>
+          fold(store.name).includes(term) ||
+          products.some(
+            (product) =>
+              product.sellerId === store.id &&
+              fold(product.name).includes(term)
+          )
+      )
+    : stores;
 
   const activeSellerProducts = sellerProducts.filter((p) => p.status === 'ATIVO');
 
@@ -136,18 +200,53 @@ export function useAppState() {
       error instanceof Error ? error.message : fallback
     );
 
+  // The showcase is the store list; the products come along because the search
+  // matches a store by what is on its menu and "peça de novo" looks an old
+  // order's item up by name.
   async function loadShowcase(session: Session) {
-    const data = await getProducts(session);
+    const [data, lojas] = await Promise.all([
+      getProducts(session),
+      getStores(session),
+    ]);
 
-    setProducts(
-      data.map((p) => ({
-        id: p.id,
-        seller: p.nome_vendedor,
-        name: p.titulo,
-        price: p.preco,
-        image: p.foto_url ?? '',
+    setProducts(data.map((p) => asProduct(p, p.nome_vendedor, p.vendedor_id)));
+
+    setStores(
+      lojas.map((loja) => ({
+        id: loja.vendedor_id,
+        name: `Loja de ${loja.nome_vendedor}`,
+        unit: loja.bloco_unidade,
+        items: loja.total_itens,
+        rating: loja.media,
+        reviews: loja.total_avaliacoes,
       }))
     );
+  }
+
+  // Opening a store asks for the buyer's cut of its products: a menu with an
+  // inactive item on it would let a neighbour order something that is off.
+  async function openStore(store: Store) {
+    setSelectedStore(store);
+    setStoreMenu([]);
+    setStoreLoading(true);
+    setScreen('store');
+
+    try {
+      const itens = await getProductsBySeller(current(), store.id, {
+        activeOnly: true,
+      });
+
+      setStoreMenu(itens.map((item) => asProduct(item, store.name, store.id)));
+    } catch (error) {
+      report('Erro', error, 'Não foi possível abrir a loja.');
+      setScreen('home');
+    } finally {
+      setStoreLoading(false);
+    }
+  }
+
+  function closeStore() {
+    setScreen('home');
   }
 
   async function loadOrders(session: Session = current()) {
@@ -688,6 +787,9 @@ export function useAppState() {
       });
 
       await loadOrders(session);
+      // The store's rating lives on the showcase row: without reading it
+      // again, the review that just landed would only show up on next boot.
+      await loadShowcase(session);
 
       setReviewOrder(null);
       setScreen('orders');
@@ -761,7 +863,9 @@ export function useAppState() {
   return {
     booting, account, isSindico, currentUserId,
     screen, setScreen, search, setSearch, cart, orders, sellerOrders,
-    message, setMessage, products, activeSellerProducts, filtered,
+    message, setMessage, products, activeSellerProducts,
+    stores, filteredStores, selectedStore, storeMenu, storeLoading,
+    openStore, closeStore,
     productTitle, setProductTitle, productDescription, setProductDescription,
     productPrice, setProductPrice, productImage, setProductImage,
     editingProductId, setEditingProductId,

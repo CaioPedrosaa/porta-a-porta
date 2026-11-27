@@ -4,9 +4,25 @@
 export type Product = {
   id: number;
   seller: string;
+  /** Which store it belongs to: the showcase searches a store by its menu. */
+  sellerId: number;
   name: string;
   price: number;
   image: string;
+  /** The store menu shows it; the showcase and the cart do not. */
+  description?: string | null;
+};
+
+// A store is a neighbour with something for sale right now. The count and the
+// rating come with it because the showcase row shows both -- the view never
+// asks the database a second question per store.
+export type Store = {
+  id: number;
+  name: string;
+  unit: string;
+  items: number;
+  rating: number | null;
+  reviews: number;
 };
 
 export type SellerProduct = {
@@ -58,6 +74,7 @@ export type Screen =
   | 'pending'
   // After it does.
   | 'home'
+  | 'store'
   | 'orders'
   | 'cart'
   | 'profile'
