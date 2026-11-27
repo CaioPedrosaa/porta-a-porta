@@ -5,6 +5,6 @@
   },
   "exclude": [
     "node_modules",
-    "src/database/__tests__"
+    "src/**/__tests__"
   ]
 }
