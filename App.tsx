@@ -19,6 +19,8 @@ import {
   List,
   ListRow,
   MemberPill,
+  Metric,
+  MonthlyChart,
   Price,
   RoleBadge,
   SectionHeader,
@@ -1044,97 +1046,6 @@ function Rating({rating,reviews}:{rating:number|null;reviews:number}){
    </Text>
   </View>
  );
-}
-
-
-// Metric and MonthlyChart stay local on purpose: the dashboard is rewritten in
-// the P2, and only its skeleton is migrated here (plan section 5).
-function Metric({
-  title,
-  value,
-  icon,
-}: {
-  title: string;
-  value: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-}) {
-  const t = useTheme();
-
-  return (
-    <View
-      style={{
-        flex: 1,
-        minWidth: 0,
-        minHeight: 108,
-        gap: spacing.xs,
-        padding: spacing.md,
-        borderRadius: radius.md,
-        backgroundColor: t.colors.surface3,
-        justifyContent: 'space-between',
-      }}
-    >
-      <Text role="meta" numberOfLines={2}>
-        {title}
-      </Text>
-
-      <Text role="price" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-        {value}
-      </Text>
-
-      <Ionicons name={icon} size={20} color={t.colors.ink3 as string} />
-    </View>
-  );
-}
-
-const MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-
-function MonthlyChart({ data }: { data: { mes: number; faturamento: number }[] }) {
-  const t = useTheme();
-  const values = MONTHS.map(
-    (_, index) => data.find((item) => item.mes === index + 1)?.faturamento ?? 0
-  );
-  const peak = Math.max(...values, 1);
-
-  return (
-    <View
-      style={{
-        height: 180,
-        flexDirection: 'row',
-        alignItems: 'flex-end',
-        gap: spacing.xs,
-        paddingTop: spacing.lg,
-      }}
-      accessibilityRole="image"
-      accessibilityLabel={`Receita por mês. Maior valor: ${formatBRL(peak)}.`}
-    >
-      {values.map((value, index) => (
-        <View
-          key={MONTHS[index]}
-          style={{
-            flex: 1,
-            height: '100%',
-            justifyContent: 'flex-end',
-            alignItems: 'center',
-            gap: spacing.xs,
-          }}
-        >
-          <View
-            style={{
-              width: '60%',
-              height: `${Math.max((value / peak) * 100, value > 0 ? 4 : 0)}%`,
-              minHeight: value > 0 ? 4 : 0,
-              borderTopLeftRadius: spacing.xs,
-              borderTopRightRadius: spacing.xs,
-              backgroundColor: t.brand,
-            }}
-          />
-          <Text role="meta" style={{ fontSize: 9 }}>
-            {MONTHS[index]}
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
 }
 
 

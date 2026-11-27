@@ -6,6 +6,8 @@ export { Field } from './Field';
 export { List } from './List';
 export { ListRow } from './ListRow';
 export { MemberPill, memberLabel, type MemberStatus } from './MemberPill';
+export { Metric } from './Metric';
+export { MonthlyChart } from './MonthlyChart';
 export { Pill, RoleBadge } from './Pill';
 export { Price, formatBRL } from './Price';
 export { SectionHeader } from './SectionHeader';
