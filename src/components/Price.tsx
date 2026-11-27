@@ -1,7 +1,7 @@
 import React from 'react';
 import type { StyleProp, TextStyle } from 'react-native';
 
-import type { Tone } from '../theme';
+import { weight, type Tone } from '../theme';
 import { Text } from './Text';
 
 /** Tabular numerals and a decimal comma, everywhere a value is shown. */
@@ -23,7 +23,7 @@ type Props = {
 export function Price({ value, size = 'md', tone, prefix, style }: Props) {
   const text = prefix ? `${prefix} ${formatBRL(value)}` : formatBRL(value);
   const scale =
-    size === 'total' ? { fontSize: 21, fontWeight: '700' as const } : size === 'sm' ? { fontSize: 14 } : null;
+    size === 'total' ? { fontSize: 21, ...weight(700) } : size === 'sm' ? { fontSize: 14 } : null;
 
   return (
     <Text role="price" tone={tone} style={[scale, style]}>

@@ -17,7 +17,8 @@ import type { Scheme } from './palette';
 
 export { palette, type Scheme } from './palette';
 export { contrast, contrastPairs, type ContrastPair } from './contrast';
-export { type TypeRole } from './tokens';
+export { type TypeRole, type BodyWeight } from './tokens';
+export { weight, fontsToLoad } from './tokens';
 export { indent, spacing, radius, touchTarget, hairline, motion, type as typeScale };
 
 // useColorScheme() is called inside the hook instead of read once: on Android

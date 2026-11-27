@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 
-import { radius, spacing, toneColor, useTheme, type Tone } from '../theme';
+import { radius, spacing, toneColor, useTheme, weight, type Tone } from '../theme';
 import { Text } from './Text';
 
 type Props = {
@@ -48,7 +48,7 @@ export function Pill({ label, tone, soft, dot = true, accessibilityLabel }: Prop
         />
       )}
 
-      <Text role="meta" tone={tone} style={{ fontWeight: '600' }}>
+      <Text role="meta" tone={tone} style={weight(600)}>
         {label}
       </Text>
     </View>

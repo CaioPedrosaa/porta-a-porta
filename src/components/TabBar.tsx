@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import { radius, spacing, touchTarget, useTheme } from '../theme';
+import { radius, spacing, touchTarget, useTheme, weight } from '../theme';
 import { hairlineWidth } from './hairline';
 import { Text } from './Text';
 
@@ -75,7 +75,7 @@ export function TabBar<K extends string>({ tabs, active, onSelect }: Props<K>) {
                     alignItems: 'center',
                   }}
                 >
-                  <Text role="meta" tone="inkOn" style={{ fontSize: 10, fontWeight: '700' }}>
+                  <Text role="meta" tone="inkOn" style={{ fontSize: 10, ...weight(700) }}>
                     {tab.badge}
                   </Text>
                 </View>

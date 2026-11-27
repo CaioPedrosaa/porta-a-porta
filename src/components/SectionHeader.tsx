@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 
-import { spacing, touchTarget } from '../theme';
+import { spacing, touchTarget, weight } from '../theme';
 import { Text } from './Text';
 
 type Props = {
@@ -38,7 +38,7 @@ export function SectionHeader({ title, action }: Props) {
             opacity: action.disabled ? 0.4 : pressed ? 0.6 : 1,
           })}
         >
-          <Text role="meta" tone="brand" style={{ fontWeight: '600' }}>
+          <Text role="meta" tone="brand" style={weight(600)}>
             {action.label}
           </Text>
         </Pressable>

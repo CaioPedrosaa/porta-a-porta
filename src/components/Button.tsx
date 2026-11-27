@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import { radius, spacing, toneColor, touchTarget, useTheme, type Tone } from '../theme';
+import { radius, spacing, toneColor, touchTarget, useTheme, weight, type Tone } from '../theme';
 import { Text } from './Text';
 
 type Props = {
@@ -104,7 +104,7 @@ export function Button({
             <Text
               role="lbl"
               tone={pressed ? skin.pressedFg : skin.fg}
-              style={{ fontWeight: '600', fontSize: size === 'sm' ? 13 : 15 }}
+              style={{ ...weight(600), fontSize: size === 'sm' ? 13 : 15 }}
             >
               {title}
             </Text>

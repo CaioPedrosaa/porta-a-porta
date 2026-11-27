@@ -1,6 +1,15 @@
 import React from 'react';
-import { Pressable, SafeAreaView, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFonts } from 'expo-font';
+import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque';
+import {
+  Inter_300Light,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
 
 import {
   Avatar,
@@ -54,10 +63,26 @@ export default function App(){
   add, checkout, advance, handleSendMessage,
  } = app;
  const t = useTheme();
+ const [fontsReady] = useFonts({
+  BricolageGrotesque_600SemiBold,
+  Inter_300Light,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+ });
 
  // The session decides which app exists. Nobody reaches the showcase without
  // one, and whoever the síndico has not confirmed yet reaches the waiting
  // screen and nothing else (P1 items 4.2 and 4.5).
+ // Nothing with a glyph in it may be drawn before the families are registered.
+ // Every role in the type scale names one, and text measured against a family
+ // the system does not have yet keeps the fallback's advance widths: the string
+ // then renders in the real font, wider, and the last letter is clipped inside
+ // its own frame -- "Adicionar" came out "Adicional", "R$ 29,50" lost the zero.
+ // So the font gate shows a spinner, and only the database gate gets a line of
+ // text, by which point the fonts are in memory.
+ if (!fontsReady) return <Booting silent/>;
  if (booting) return <Booting/>;
 
  if (!account) return (
@@ -1011,12 +1036,14 @@ function MonthlyChart({ data }: { data: { mes: number; faturamento: number }[] }
 
 type AppState = ReturnType<typeof useAppState>;
 
-function Booting(){
+function Booting({silent=false}:{silent?:boolean}){
  const t = useTheme();
 
  return (
   <SafeAreaView style={{flex:1,backgroundColor:t.colors.surface2,alignItems:'center',justifyContent:'center'}}>
-   <Text role="meta">Abrindo o condomínio…</Text>
+   {silent
+    ? <ActivityIndicator accessibilityLabel="Carregando"/>
+    : <Text role="meta">Abrindo o condomínio…</Text>}
   </SafeAreaView>
  );
 }

@@ -24,13 +24,35 @@ export const indent = { text: 18, avatar: 71, thumb: 77, logo: 83 } as const;
 // Smallest touch target that still qualifies (DESIGN.md section 9.5).
 export const touchTarget = 44;
 
-// Bricolage Grotesque 600 for display, Inter 350 for body (DESIGN.md section 3)
-// are not loaded yet: shipping a font file is its own task (plan section 7).
-// Until then both fall back to the system family, and the swap is these two
-// lines. React Native only accepts weights in hundreds, so body 350 renders as
-// '300' and item 500 stays 500.
-const DISPLAY_FAMILY: string | undefined = undefined;
-const BODY_FAMILY: string | undefined = undefined;
+// Bricolage Grotesque for display, Inter for body (DESIGN.md section 3).
+//
+// These are STATIC per-weight files from @expo-google-fonts, so the weight is
+// part of the family name and `fontWeight` is not used anywhere below. Putting
+// fontWeight on top of a static face asks the platform to invent the missing
+// weight: Android draws synthetic bold and iOS picks the nearest system face,
+// and the two stop matching. One family per weight is the only way both agree.
+//
+// DESIGN.md asks for body 350; Inter ships 300 and 400, and 300 is the one that
+// keeps the page light, which was the point of asking for 350.
+const DISPLAY_600 = 'BricolageGrotesque_600SemiBold';
+
+const BODY = {
+  300: 'Inter_300Light',
+  400: 'Inter_400Regular',
+  500: 'Inter_500Medium',
+  600: 'Inter_600SemiBold',
+  700: 'Inter_700Bold',
+} as const;
+
+export type BodyWeight = keyof typeof BODY;
+
+// The only sanctioned way to change weight outside this file. A component that
+// writes fontWeight gets synthetic bold; one that writes a family name by hand
+// puts a font decision outside the theme.
+export const weight = (w: BodyWeight): TextStyle => ({ fontFamily: BODY[w] });
+
+// Everything the app has to load before it draws its first glyph.
+export const fontsToLoad = [DISPLAY_600, ...Object.values(BODY)] as const;
 
 // Which colour token each role paints itself with. The Text component reads
 // this, so a role can never be used with the wrong ink.
@@ -52,26 +74,20 @@ export type TypeRole = keyof typeof typeInk;
 // Every control -- button, tab, chip, field, pill, form label, nav bar -- is
 // body, always (DESIGN.md section 3, decision closed on 27/11).
 export const type: Record<TypeRole, TextStyle> = {
-  screen: { fontFamily: DISPLAY_FAMILY, fontSize: 30, fontWeight: '600', lineHeight: 36 },
-  store: { fontFamily: DISPLAY_FAMILY, fontSize: 20, fontWeight: '600', lineHeight: 26 },
-  nav: { fontFamily: BODY_FAMILY, fontSize: 16.5, fontWeight: '500' },
-  item: { fontFamily: BODY_FAMILY, fontSize: 15.5, fontWeight: '500', lineHeight: 20 },
-  price: {
-    fontFamily: BODY_FAMILY,
-    fontSize: 16,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  body: { fontFamily: BODY_FAMILY, fontSize: 14.5, fontWeight: '300', lineHeight: 21 },
-  meta: { fontFamily: BODY_FAMILY, fontSize: 12.5, fontWeight: '400', lineHeight: 17 },
+  screen: { fontFamily: DISPLAY_600, fontSize: 30, lineHeight: 36, letterSpacing: -0.75 },
+  store: { fontFamily: DISPLAY_600, fontSize: 20, lineHeight: 26, letterSpacing: -0.5 },
+  nav: { fontFamily: BODY[500], fontSize: 16.5 },
+  item: { fontFamily: BODY[500], fontSize: 15.5, lineHeight: 20 },
+  price: { fontFamily: BODY[600], fontSize: 16, fontVariant: ['tabular-nums'] },
+  body: { fontFamily: BODY[300], fontSize: 14.5, lineHeight: 21 },
+  meta: { fontFamily: BODY[400], fontSize: 12.5, lineHeight: 17 },
   sec: {
-    fontFamily: BODY_FAMILY,
+    fontFamily: BODY[600],
     fontSize: 11.5,
-    fontWeight: '600',
     letterSpacing: 1.38,
     textTransform: 'uppercase',
   },
-  lbl: { fontFamily: BODY_FAMILY, fontSize: 15, fontWeight: '400' },
+  lbl: { fontFamily: BODY[400], fontSize: 15 },
 };
 
 // 150-250 ms on most transitions; motion communicates state and nothing else
