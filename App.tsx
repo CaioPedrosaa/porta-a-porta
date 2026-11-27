@@ -737,30 +737,43 @@ async function handleSendMessage() {
     }
 
     {screen==='cart'&&
-     <ScrollView contentContainerStyle={s.content}>
-      <Text style={s.title}>Carrinho</Text>
+     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
+      <Text role="screen" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.lg}}>
+       Carrinho
+      </Text>
 
-      {!cart.length
-       ?<Text style={s.empty}>Seu carrinho está vazio.</Text>
-       :<>
-        {cart.map((p,i)=>
-         <View style={s.cartItem} key={`${p.id}-${i}`}>
-          <Image source={{uri:p.image}} style={s.cartImg}/>
-          <View>
-           <Text style={s.productName}>{p.name}</Text>
-           <Text style={s.price}>{money(p.price)}</Text>
-          </View>
-         </View>
-        )}
+      <List
+       empty={
+        <EmptyState
+         icon="cart-outline"
+         title="Seu carrinho está vazio"
+         message="Escolha algo que um vizinho está fazendo hoje."
+         action={{label:'Ver a vitrine',onPress:()=>setScreen('home')}}
+        />
+       }
+      >
+       {cart.map((p,i)=>
+        <ListRow
+         key={`${p.id}-${i}`}
+         title={p.name}
+         subtitle={p.seller}
+         left={<Avatar uri={p.image||null} size="thumb" shape="rounded"/>}
+         lead="thumb"
+         right={<Price value={p.price}/>}
+         last={i===cart.length-1}
+        />
+       )}
+      </List>
 
-        <Text style={s.total}>
-         Total: {money(cart.reduce((a,p)=>a+p.price,0))}
-        </Text>
+      {!!cart.length&&
+       <View style={{paddingHorizontal:spacing.lg,paddingTop:spacing.lg,gap:spacing.md}}>
+        <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'baseline'}}>
+         <Text role="item">Total</Text>
+         <Price value={cart.reduce((a,p)=>a+p.price,0)} size="total"/>
+        </View>
 
-        <Pressable style={s.checkout} onPress={checkout}>
-         <Text style={s.white}>Finalizar pedido</Text>
-        </Pressable>
-       </>
+        <Button title="Finalizar pedido" wide onPress={checkout}/>
+       </View>
       }
      </ScrollView>
     }
@@ -1483,11 +1496,6 @@ deactivateButtonText: {
  price:{fontSize:16,fontWeight:'800',color:'#333',marginTop:7},
  red:{backgroundColor:'#e74747',paddingVertical:8,paddingHorizontal:12,borderRadius:8,alignSelf:'flex-start',marginTop:8},
  white:{color:'#fff',fontWeight:'800',fontSize:12},
- empty:{color:'#777',fontSize:16,marginTop:20},
- cartItem:{backgroundColor:'#fff',borderRadius:12,padding:10,marginBottom:10,flexDirection:'row',alignItems:'center'},
- cartImg:{width:65,height:65,borderRadius:10,marginRight:12},
- total:{fontSize:21,fontWeight:'900',textAlign:'right',marginTop:12,marginBottom:15},
- checkout:{backgroundColor:'#e74747',borderRadius:10,paddingVertical:14,alignItems:'center'},
  sellerProfileHero:{backgroundColor:'#fff',borderRadius:18,padding:22,alignItems:'center',elevation:2,marginBottom:22},
  logoCircle:{width:82,height:82,borderRadius:41,backgroundColor:'#d94a4a',alignItems:'center',justifyContent:'center',marginBottom:10},
  sellerBig:{fontSize:22,fontWeight:'900',color:'#333',textAlign:'center'},
