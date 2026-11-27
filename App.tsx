@@ -1211,24 +1211,27 @@ async function handleSendMessage() {
     }
 
     {screen==='review'&&reviewOrder&&
-     <ScrollView contentContainerStyle={s.content}>
+     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
       <Back title="Avaliar pedido" onPress={()=>setScreen('orders')}/>
 
-      <View style={s.infoCard}>
-       <Text style={s.productName}>{reviewOrder.seller}</Text>
-       <Text style={s.infoText}>{reviewOrder.product}</Text>
-       <Text style={s.infoText}>
-        Pedido #{reviewOrder.id} • {money(reviewOrder.price)}
-       </Text>
-      </View>
+      <List>
+       <ListRow
+        title={reviewOrder.seller}
+        subtitle={reviewOrder.product}
+        meta={`Pedido #${reviewOrder.id} • ${money(reviewOrder.price)}`}
+        left={<Avatar uri={reviewOrder.image||null} size="thumb" shape="rounded"/>}
+        lead="thumb"
+        last
+       />
+      </List>
 
-      <Text style={s.sectionTitle}>Que nota você dá?</Text>
+      <SectionHeader title="Que nota você dá?"/>
 
-      <View style={s.starRow}>
+      <View style={{flexDirection:'row',paddingHorizontal:spacing.md}}>
        {[1,2,3,4,5].map(nota=>
         <Pressable
          key={nota}
-         style={s.star}
+         style={({pressed})=>({width:touchTarget,height:touchTarget,alignItems:'center',justifyContent:'center',opacity:pressed?0.6:1})}
          accessibilityRole="button"
          accessibilityLabel={nota===1?'1 estrela':`${nota} estrelas`}
          accessibilityState={{selected:reviewScore===nota}}
@@ -1236,43 +1239,40 @@ async function handleSendMessage() {
         >
          <Ionicons
           name={nota<=reviewScore?'star':'star-outline'}
-          size={34}
+          size={32}
           color={(nota<=reviewScore?t.gold:t.colors.ink3) as string}
          />
         </Pressable>
        )}
       </View>
 
-      <Text style={s.sectionTitle}>Quer contar o que achou?</Text>
+      <SectionHeader title="Quer contar o que achou?"/>
 
-      <TextInput
-       style={[s.formInput,s.reviewComment]}
-       value={reviewComment}
-       onChangeText={setReviewComment}
-       placeholder="Opcional, até 500 caracteres"
-       accessibilityLabel="Comentário sobre o pedido"
-       multiline
-       maxLength={500}
-      />
+      <View style={{paddingHorizontal:spacing.lg,gap:spacing.lg}}>
+       <Field
+        value={reviewComment}
+        onChangeText={setReviewComment}
+        placeholder="Opcional, até 500 caracteres"
+        accessibilityLabel="Comentário sobre o pedido"
+        multiline
+        rows={3}
+        maxLength={500}
+       />
 
-      <Pressable
-       style={[s.redWide,(reviewScore===0||reviewSaving)&&s.disabled]}
-       disabled={reviewScore===0||reviewSaving}
-       accessibilityRole="button"
-       accessibilityLabel="Enviar avaliação"
-       accessibilityState={{disabled:reviewScore===0||reviewSaving}}
-       onPress={submitReview}
-      >
-       <Text style={s.white}>
-        {reviewSaving?'Enviando...':'Enviar avaliação'}
-       </Text>
-      </Pressable>
+       <Button
+        title="Enviar avaliação"
+        wide
+        loading={reviewSaving}
+        disabled={reviewScore===0}
+        onPress={submitReview}
+       />
 
-      {reviewScore===0&&
-       <Text style={[s.grayText,s.reviewHint]}>
-        Escolha de 1 a 5 estrelas para poder enviar.
-       </Text>
-      }
+       {reviewScore===0&&
+        <Text role="meta" style={{textAlign:'center'}}>
+         Escolha de 1 a 5 estrelas para poder enviar.
+        </Text>
+       }
+      </View>
      </ScrollView>
     }
 
@@ -1489,11 +1489,6 @@ deactivateButtonText: {
  orderPrice:{fontSize:18,fontWeight:'900',color:'#333',marginTop:7},
  actions:{flexDirection:'row',gap:7,alignItems:'center'},
  gray:{backgroundColor:'#e9e9e9',borderRadius:8,paddingVertical:8,paddingHorizontal:10,elevation:1},
- starRow:{flexDirection:'row',gap:8,marginBottom:4},
- star:{width:44,height:44,alignItems:'center',justifyContent:'center'},
- reviewComment:{minHeight:96,textAlignVertical:'top',paddingTop:12},
- disabled:{opacity:0.4},
- reviewHint:{fontSize:13,fontWeight:'400',marginTop:8,textAlign:'center'},
  grayText:{color:'#555',fontWeight:'800',fontSize:10},
  redSmall:{backgroundColor:'#e74747',borderRadius:8,paddingVertical:8,paddingHorizontal:10},
  status:{marginTop:12,backgroundColor:'#555',borderRadius:8,paddingVertical:8,alignItems:'center'},
