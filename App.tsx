@@ -1266,30 +1266,35 @@ async function handleSendMessage() {
     }
 
     {screen==='chat'&&
-     <ScrollView contentContainerStyle={s.content}>
+     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
       <Back title="Mensagens" onPress={()=>setScreen('profile')}/>
-      <Text style={s.chatHint}>
+
+      <Text role="body" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.md}}>
        Converse diretamente com moradores e vendedores do condomínio.
       </Text>
 
-      {chats.map(c=>
-       <Pressable
-        key={c.id}
-        style={s.chatRow}
-        onPress={() => loadConversation(c)}
-       >
-        <View style={s.chatAvatar}>
-         <Ionicons name="person" size={21} color="#fff"/>
-        </View>
-
-        <View style={{flex:1}}>
-         <Text style={s.chatName}>{c.name}</Text>
-         <Text style={s.chatPreview}>{c.preview}</Text>
-        </View>
-
-        <Text style={s.chatTime}>{c.time}</Text>
-       </Pressable>
-      )}
+      <List
+       empty={
+        <EmptyState
+         icon="chatbubbles-outline"
+         title="Nenhuma conversa ainda"
+         message="Cada pedido abre uma conversa com quem cozinhou."
+        />
+       }
+      >
+       {chats.map((c,i)=>
+        <ListRow
+         key={c.id}
+         title={c.name}
+         subtitle={c.preview}
+         left={<Avatar icon="person"/>}
+         right={<Text role="meta">{c.time}</Text>}
+         last={i===chats.length-1}
+         accessibilityLabel={`Conversa com ${c.name}`}
+         onPress={()=>loadConversation(c)}
+        />
+       )}
+      </List>
      </ScrollView>
     }
 
@@ -1531,12 +1536,6 @@ metricWide: {
  reportBtn:{flex:1,backgroundColor:'#fff',borderRadius:10,paddingVertical:14,alignItems:'center',elevation:2},
  reportText:{fontSize:12,fontWeight:'900',color:'#222'},
  filterBtn:{flex:1,backgroundColor:'#e74747',borderRadius:10,paddingVertical:14,alignItems:'center'},
- chatHint:{fontSize:13,color:'#666',marginBottom:15},
- chatRow:{backgroundColor:'#fff',borderRadius:14,padding:14,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12,elevation:2},
- chatAvatar:{width:48,height:48,borderRadius:24,backgroundColor:'#d94a4a',alignItems:'center',justifyContent:'center'},
- chatName:{fontSize:15,fontWeight:'900',color:'#333'},
- chatPreview:{fontSize:12,color:'#777',marginTop:4},
- chatTime:{fontSize:11,color:'#888'},
  conversation:{flex:1,paddingHorizontal:18,paddingTop:10,paddingBottom:75},
  messages:{flexGrow:1,paddingVertical:12,justifyContent:'flex-end'},
  received:{alignSelf:'flex-start',backgroundColor:'#e2e2e2',borderRadius:14,borderBottomLeftRadius:3,padding:12,maxWidth:'82%',marginBottom:10},
