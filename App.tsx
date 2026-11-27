@@ -1164,7 +1164,7 @@ async function handleSendMessage() {
 
       <SectionHeader title="Que nota você dá?"/>
 
-      <View style={{flexDirection:'row',paddingHorizontal:spacing.md}}>
+      <View style={{flexDirection:'row',gap:spacing.sm,paddingHorizontal:spacing.md}}>
        {[1,2,3,4,5].map(nota=>
         <Pressable
          key={nota}
