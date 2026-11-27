@@ -38,6 +38,57 @@ export async function getProducts(session: Session) {
   );
 }
 
+// The showcase lists stores, not loose products (plano-p2.md section 2). A
+// store is a resident with at least one active product, so the list has no
+// empty storefronts in it; the item count and the rating travel with the row
+// because the showcase shows both and a query per store would be N+1.
+//
+// Counting and averaging happen in scalar subqueries, not in joins: products
+// and reviews fan out against each other, and an AVG over that product is the
+// kind of number that looks right until a seller has two of one and three of
+// the other.
+export async function getStores(session: Session) {
+  const tenant = forTenant(session);
+
+  return tenant.all<{
+    vendedor_id: number;
+    nome_vendedor: string;
+    bloco_unidade: string;
+    total_itens: number;
+    media: number | null;
+    total_avaliacoes: number;
+  }>(
+    `SELECT
+       usuario.id AS vendedor_id,
+       usuario.nome AS nome_vendedor,
+       usuario.bloco_unidade,
+       (SELECT COUNT(*)
+          FROM produto
+         WHERE produto.vendedor_id = usuario.id
+           AND produto.status = 'ATIVO'
+           AND produto.condominio_id = $condominioId) AS total_itens,
+       (SELECT ROUND(AVG(avaliacao.nota), 1)
+          FROM avaliacao
+          INNER JOIN pedido ON pedido.id = avaliacao.pedido_id
+         WHERE avaliacao.vendedor_id = usuario.id
+           AND pedido.condominio_id = $condominioId) AS media,
+       (SELECT COUNT(*)
+          FROM avaliacao
+          INNER JOIN pedido ON pedido.id = avaliacao.pedido_id
+         WHERE avaliacao.vendedor_id = usuario.id
+           AND pedido.condominio_id = $condominioId) AS total_avaliacoes
+     FROM usuario
+     WHERE usuario.condominio_id = $condominioId
+       AND usuario.status = 'CONFIRMADO'
+       AND EXISTS (SELECT 1
+                     FROM produto
+                    WHERE produto.vendedor_id = usuario.id
+                      AND produto.status = 'ATIVO'
+                      AND produto.condominio_id = $condominioId)
+     ORDER BY usuario.nome`
+  );
+}
+
 export async function createOrder(
   session: Session,
   params: {
@@ -243,9 +294,14 @@ export async function createProduct(
   return result.lastInsertRowId;
 }
 
+// Two readers, one query. The seller's own screen needs the inactive rows --
+// they are what reactivating a product acts on -- and a buyer looking at a
+// store menu must never see them, so the cut is the caller's to ask for and
+// the default stays what it was (plano-p2.md section 4, step 2).
 export async function getProductsBySeller(
   session: Session,
-  vendedorId: number
+  vendedorId: number,
+  options: { activeOnly?: boolean } = {}
 ) {
   const tenant = forTenant(session);
 
@@ -264,8 +320,9 @@ export async function getProductsBySeller(
      FROM produto
      WHERE vendedor_id = $vendedorId
        AND condominio_id = $condominioId
+       AND ($apenasAtivos = 0 OR status = 'ATIVO')
      ORDER BY id DESC`,
-    { $vendedorId: vendedorId }
+    { $vendedorId: vendedorId, $apenasAtivos: options.activeOnly ? 1 : 0 }
   );
 }
 
