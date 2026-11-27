@@ -31,7 +31,7 @@ import {
   type Tab,
 } from './src/components';
 import { radius, spacing, touchTarget, useTheme, weight } from './src/theme';
-import { useAppState } from './src/data/useAppState';
+import { useAppState, type AppState } from './src/data/useAppState';
 import type { Product } from './src/data/types';
 import { currentMonthLabel, dateTime } from './src/lib/format';
 
@@ -1290,8 +1290,6 @@ function MonthlyChart({ data }: { data: { mes: number; faturamento: number }[] }
 // ── Entrada: as telas que existem antes da sessão ──────────────────────────
 // Todas compostas do sistema do Bloco 0 (DESIGN.md): Field, Button, Text,
 // List e EmptyState. Nenhum hex e nenhum StyleSheet novo.
-
-type AppState = ReturnType<typeof useAppState>;
 
 function Booting({silent=false}:{silent?:boolean}){
  const t = useTheme();

@@ -889,3 +889,5 @@ export function useAppState() {
     add, checkout, advance, handleSendMessage,
   };
 }
+
+export type AppState = ReturnType<typeof useAppState>;
