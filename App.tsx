@@ -15,7 +15,6 @@ import {
   Avatar,
   Button,
   EmptyState,
-  Field,
   List,
   ListRow,
   Price,
@@ -29,7 +28,7 @@ import {
 } from './src/components';
 import { radius, spacing, touchTarget, useTheme, weight } from './src/theme';
 import { useAppState } from './src/data/useAppState';
-import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, WaitingScreen } from './src/screens';
+import { ChatScreen, ConversationScreen, HomeScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, WaitingScreen } from './src/screens';
 import type { Product } from './src/data/types';
 
 // Quatro abas fixas, e o carrinho não é uma delas: ele é um destino momentâneo
@@ -151,60 +150,7 @@ export default function App(){
         return the list where it was (plano-p2.md item 10). */}
     {(screen==='home'||screen==='store')&&
      <View style={{flex:1,display:screen==='home'?'flex':'none'}}>
-      <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-       <View style={{paddingHorizontal:spacing.lg}}>
-        <Field
-         value={search}
-         onChangeText={setSearch}
-         placeholder="Buscar loja ou prato"
-         accessibilityLabel="Buscar loja ou prato"
-         icon="search"
-         shape="pill"
-         autoCorrect={false}
-        />
-       </View>
-
-       {!!filteredStores.length&&
-        <SectionHeader
-         title={
-          search
-           ? filteredStores.length===1 ? '1 loja encontrada' : `${filteredStores.length} lojas encontradas`
-           : filteredStores.length===1 ? '1 loja no seu condomínio' : `${filteredStores.length} lojas no seu condomínio`
-         }
-        />
-       }
-
-       <List
-        empty={
-         <EmptyState
-          icon="storefront-outline"
-          title={search?'Nenhuma loja com esse nome':'Nenhuma loja por aqui ainda'}
-          message={
-           search
-            ? 'Procure pelo nome do vizinho ou de um prato do cardápio dele.'
-            : 'Quando um vizinho publicar o primeiro produto, a loja dele aparece aqui.'
-          }
-          action={search?{label:'Limpar busca',onPress:()=>setSearch('')}:undefined}
-         />
-        }
-       >
-        {filteredStores.map((loja,i)=>
-         <ListRow
-          key={loja.id}
-          title={loja.name}
-          subtitle={`${loja.items===1?'1 item':`${loja.items} itens`} • ${loja.unit}`}
-          left={<Avatar icon="storefront"/>}
-          lead="avatar"
-          chevron
-          accessibilityLabel={`Abrir a ${loja.name}, ${loja.items===1?'1 item':`${loja.items} itens`}`}
-          last={i===filteredStores.length-1}
-          onPress={()=>openStore(loja)}
-         >
-          <Rating rating={loja.rating} reviews={loja.reviews}/>
-         </ListRow>
-        )}
-       </List>
-      </ScrollView>
+      <HomeScreen app={app}/>
      </View>
     }
 

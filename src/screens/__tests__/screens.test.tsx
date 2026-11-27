@@ -14,7 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, WaitingScreen } from '..';
+import { ChatScreen, ConversationScreen, HomeScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, WaitingScreen } from '..';
 import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
@@ -520,5 +520,51 @@ describe('seller profile screen renders with an empty AppState', () => {
     byTitle('Abrir dashboard de vendas').props.onPress();
     expect(full.setScreen).toHaveBeenCalledWith('sellerDashboard');
     expect(full.loadSellerSummary).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('home screen renders with an empty AppState', () => {
+  const marta = { id: 2, name: 'Loja da Marta', unit: 'Bloco A, apto 101', items: 3, rating: 4.5, reviews: 2 };
+  const joao = { id: 3, name: 'Loja do Joao', unit: 'Bloco B, apto 202', items: 1, rating: null, reviews: 0 };
+
+  it('HomeScreen', () => {
+    const app = makeAppState({ screen: 'home', filteredStores: [marta, joao] });
+    const tree = render(<HomeScreen app={app} />);
+
+    expect(tree.root.findByType(TextInput).props.placeholder).toBe('Buscar loja ou prato');
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining(['2 lojas no seu condomínio', 'Loja da Marta', '3 itens • Bloco A, apto 101', 'Loja do Joao', '1 item • Bloco B, apto 202']),
+    );
+
+    const rows = tree.root.findAllByType(ListRow);
+    expect(rows.map((r) => r.props.accessibilityLabel)).toEqual(['Abrir a Loja da Marta, 3 itens', 'Abrir a Loja do Joao, 1 item']);
+    rows[1].props.onPress();
+    expect(app.openStore).toHaveBeenCalledWith(joao);
+
+    tree.root.findByType(TextInput).props.onChangeText('bolo');
+    expect(app.setSearch).toHaveBeenCalledWith('bolo');
+
+    const one = render(<HomeScreen app={makeAppState({ screen: 'home', filteredStores: [marta] })} />);
+    expect(texts(one)).toContain('1 loja no seu condomínio');
+
+    // No store, no search: the empty state invites; nothing is counted.
+    const empty = render(<HomeScreen app={makeAppState({ screen: 'home' })} />);
+    expect(texts(empty)).toEqual(
+      expect.arrayContaining(['Nenhuma loja por aqui ainda', 'Quando um vizinho publicar o primeiro produto, a loja dele aparece aqui.']),
+    );
+    expect(texts(empty).some((line) => line.includes('no seu condomínio'))).toBe(false);
+
+    // A search with no match offers the way out.
+    const miss = makeAppState({ screen: 'home', search: 'xyz' });
+    const missTree = render(<HomeScreen app={miss} />);
+    expect(texts(missTree)).toEqual(
+      expect.arrayContaining(['Nenhuma loja com esse nome', 'Procure pelo nome do vizinho ou de um prato do cardápio dele.']),
+    );
+    const clear = missTree.root.findAllByType(Button).find((b) => b.props.title === 'Limpar busca')!;
+    clear.props.onPress();
+    expect(miss.setSearch).toHaveBeenCalledWith('');
+
+    const found = render(<HomeScreen app={makeAppState({ screen: 'home', search: 'marta', filteredStores: [marta] })} />);
+    expect(texts(found)).toContain('1 loja encontrada');
   });
 });
