@@ -239,10 +239,13 @@ describe('profile screen renders with an empty AppState', () => {
         'morador@example.com',
         'Perfil de vendedor',
         'Dashboard de vendas',
-        'Mensagens',
         'Sair da conta',
       ]),
     );
+    // Mensagens is reached by the tab bar alone: no row here leads to it.
+    expect(texts(tree).some((line) => line.includes('Mensagens'))).toBe(false);
+    expect(rowTitled(tree, 'Mensagens')).toBeUndefined();
+    expect(rowTitled(tree, 'Dashboard de vendas')).toBeDefined();
     // The síndico row is for the síndico alone.
     expect(rowTitled(tree, 'Moradores e convites')).toBeUndefined();
 
@@ -254,9 +257,6 @@ describe('profile screen renders with an empty AppState', () => {
     rowTitled(tree, 'Dashboard de vendas')!.props.onPress();
     expect(app.setScreen).toHaveBeenCalledWith('sellerDashboard');
     expect(app.loadSellerSummary).toHaveBeenCalledTimes(1);
-
-    rowTitled(tree, 'Mensagens')!.props.onPress();
-    expect(app.openChats).toHaveBeenCalledTimes(1);
 
     rowTitled(tree, 'Sair da conta')!.props.onPress();
     expect(app.confirmSignOut).toHaveBeenCalledTimes(1);
@@ -466,7 +466,9 @@ describe('seller profile screen renders with an empty AppState', () => {
     // The count is JSX text next to an expression: two string children, number first.
     const emptyLines = texts(empty);
     expect(emptyLines[emptyLines.indexOf('/15 produtos ativos') - 1]).toBe('0');
-    expect(empty.root.findAllByType(Button).map((b) => b.props.title)).toEqual(['Adicionar produto', 'Abrir dashboard de vendas']);
+    expect(empty.root.findAllByType(Button).map((b) => b.props.title)).toEqual(['Adicionar produto']);
+    // The dashboard has one door, the profile row: nothing here opens it.
+    expect(texts(empty).some((line) => line.includes('Abrir dashboard de vendas'))).toBe(false);
 
     // With data: the rating line, an order and a product, each with its handlers.
     const pedido = {
@@ -517,9 +519,8 @@ describe('seller profile screen renders with an empty AppState', () => {
     expect(full.setProductPrice).toHaveBeenCalledWith('25');
     expect(full.setEditingProductId).toHaveBeenCalledWith(7);
     expect(full.setScreen).toHaveBeenCalledWith('sellerProductForm');
-    byTitle('Abrir dashboard de vendas').props.onPress();
-    expect(full.setScreen).toHaveBeenCalledWith('sellerDashboard');
-    expect(full.loadSellerSummary).toHaveBeenCalledTimes(1);
+    expect(texts(tree).some((line) => line.includes('Abrir dashboard de vendas'))).toBe(false);
+    expect(full.setScreen).not.toHaveBeenCalledWith('sellerDashboard');
   });
 });
 

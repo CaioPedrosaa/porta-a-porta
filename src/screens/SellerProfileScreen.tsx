@@ -10,7 +10,7 @@ export function SellerProfileScreen({app, account}:{app:AppState; account:Accoun
  const {
   sellerRating, sellerOrders, activeSellerProducts, advance, openSellerConversation,
   setProductTitle, setProductDescription, setProductPrice, setProductImage,
-  setEditingProductId, setScreen, handleDeactivateSellerProduct, loadSellerSummary,
+  setEditingProductId, setScreen, handleDeactivateSellerProduct,
  } = app;
 
  return (
@@ -140,18 +140,6 @@ export function SellerProfileScreen({app, account}:{app:AppState; account:Accoun
      </ListRow>
     )}
    </List>
-
-   <View style={{paddingHorizontal:spacing.lg,paddingTop:spacing.xl}}>
-    <Button
-     title="Abrir dashboard de vendas"
-     variant="ghost"
-     wide
-     onPress={()=>{
-      setScreen('sellerDashboard');
-      loadSellerSummary();
-     }}
-    />
-   </View>
   </ScrollView>
  );
 }

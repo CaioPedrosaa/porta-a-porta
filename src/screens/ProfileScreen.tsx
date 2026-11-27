@@ -9,7 +9,7 @@ import { spacing } from '../theme';
 export function ProfileScreen({app, account}:{app:AppState; account:Account}){
  const {
   isSindico, setScreen, loadSellerProducts, loadSellerOrders, loadSellerSummary,
-  openChats, openResidents, confirmSignOut,
+  openResidents, confirmSignOut,
  } = app;
 
  return (
@@ -44,14 +44,6 @@ export function ProfileScreen({app, account}:{app:AppState; account:Account}){
       setScreen('sellerDashboard');
       loadSellerSummary();
      }}
-    />
-
-    <ListRow
-     title="Mensagens"
-     subtitle="Converse com compradores e vendedores"
-     left={<Avatar icon="chatbubbles-outline"/>}
-     chevron
-     onPress={openChats}
     />
 
     {/* Linha de síndico: selo de papel e só para quem é (DESIGN.md 5). */}
