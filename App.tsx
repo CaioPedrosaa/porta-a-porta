@@ -1,6 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+
+import {
+  Avatar,
+  Button,
+  EmptyState,
+  Field,
+  List,
+  ListRow,
+  Price,
+  SectionHeader,
+  StatusPill,
+  TabBar,
+  Text,
+  formatBRL,
+  type Tab,
+} from './src/components';
+import { spacing, touchTarget, useTheme } from './src/theme';
 
 import {
   initializeDatabase,
@@ -58,11 +75,14 @@ type Chat = {
   viewerId: number;
 };
 
-const money=(v:number)=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const money = formatBRL;
 
-// Reaproveitam cores que o arquivo já usa. Viram token de verdade no Bloco 0.
-const STAR_ON = '#e74747';
-const STAR_OFF = '#777';
+const TABS: Tab<'home' | 'orders' | 'cart' | 'profile'>[] = [
+  { key: 'home', icon: 'storefront-outline', label: 'Vitrine' },
+  { key: 'orders', icon: 'receipt-outline', label: 'Pedidos' },
+  { key: 'cart', icon: 'cart-outline', label: 'Carrinho' },
+  { key: 'profile', icon: 'person-outline', label: 'Perfil' },
+];
 
 const dateTime = (iso: string) => {
   const parsed = new Date(iso);
@@ -602,18 +622,26 @@ async function handleSendMessage() {
 }
 
 
- return (
-  <SafeAreaView style={s.safe}>
-   <View style={s.container}>
+ const t = useTheme();
 
-    <View style={s.header}>
+ return (
+  <SafeAreaView style={{flex:1,backgroundColor:t.colors.surface2}}>
+   <View style={{flex:1}}>
+
+    <View style={{height:64,paddingHorizontal:spacing.lg,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
      <View>
-      <Text style={s.brand}>Porta a Porta</Text>
-      <Text style={s.subtitle}>Compre de quem mora perto</Text>
+      <Text role="store">Porta a Porta</Text>
+      <Text role="meta">Compre de quem mora perto</Text>
      </View>
 
-     <Pressable onPress={openChats}>
-      <Ionicons name="chatbubble-ellipses-outline" size={25} color="#333"/>
+     <Pressable
+      onPress={openChats}
+      accessibilityRole="button"
+      accessibilityLabel="Abrir mensagens"
+      hitSlop={spacing.md}
+      style={({pressed})=>({width:touchTarget,height:touchTarget,alignItems:'flex-end',justifyContent:'center',opacity:pressed?0.6:1})}
+     >
+      <Ionicons name="chatbubble-ellipses-outline" size={24} color={t.colors.ink as string}/>
      </Pressable>
     </View>
 
@@ -1209,7 +1237,7 @@ async function handleSendMessage() {
          <Ionicons
           name={nota<=reviewScore?'star':'star-outline'}
           size={34}
-          color={nota<=reviewScore?STAR_ON:STAR_OFF}
+          color={(nota<=reviewScore?t.gold:t.colors.ink3) as string}
          />
         </Pressable>
        )}
@@ -1317,26 +1345,40 @@ async function handleSendMessage() {
     }
 
    {screen !== 'conversation' && (
-  <View style={s.nav}>
-    <Nav icon="storefront-outline" label="Vitrine" active={screen==='home'} onPress={()=>setScreen('home')}/>
-    <Nav icon="receipt-outline" label="Pedidos" active={screen==='orders'} onPress={()=>setScreen('orders')}/>
-    <Nav icon="cart-outline" label={`Carrinho${cart.length ? ` (${cart.length})` : ''}`} active={screen==='cart'} onPress={()=>setScreen('cart')}/>
-    <Nav icon="person-outline" label="Perfil" active={screen==='profile'||screen==='sellerProfile'||screen==='sellerDashboard'} onPress={()=>setScreen('profile')}/>
-  </View>
-)}
+    <TabBar
+     tabs={TABS.map(tab=>tab.key==='cart'?{...tab,badge:cart.length}:tab)}
+     active={
+      screen==='profile'||screen==='sellerProfile'||screen==='sellerDashboard'||screen==='sellerProductForm'
+       ? 'profile'
+       : screen==='home'||screen==='orders'||screen==='cart'
+       ? screen
+       : 'orders'
+     }
+     onSelect={setScreen}
+    />
+   )}
 
    </View>
   </SafeAreaView>
  )
 }
 
+// Navigation bar: it looks like a title and works as a label, so it is body
+// type, not display (DESIGN.md section 3).
 function Back({title,onPress}:{title:string;onPress:()=>void}){
+ const t = useTheme();
+
  return (
-  <View style={s.titleRow}>
-   <Pressable onPress={onPress}>
-    <Ionicons name="chevron-back" size={25} color="#333"/>
+  <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:spacing.sm,marginBottom:spacing.sm}}>
+   <Pressable
+    onPress={onPress}
+    accessibilityRole="button"
+    accessibilityLabel="Voltar"
+    style={({pressed})=>({width:touchTarget,height:touchTarget,alignItems:'center',justifyContent:'center',opacity:pressed?0.6:1})}
+   >
+    <Ionicons name="chevron-back" size={24} color={t.brand as string}/>
    </Pressable>
-   <Text style={s.pageTitle}>{title}</Text>
+   <Text role="nav">{title}</Text>
   </View>
  )
 }
@@ -1383,25 +1425,6 @@ function Metric({
   );
 }
 
-function Nav({
-  icon,
-  label,
-  active,
-  onPress,
-}: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable onPress={onPress} style={s.navBtn}>
-      <Ionicons name={icon} size={22} color={active ? '#d33' : '#777'} />
-      <Text style={[s.navLabel, active && s.active]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const s=StyleSheet.create({
   formInput: {
   backgroundColor: '#fff',
@@ -1439,11 +1462,6 @@ deactivateButtonText: {
   fontSize: 11,
   fontWeight: '800',
 },
- safe:{flex:1,backgroundColor:'#fff8e8'},
- container:{flex:1,backgroundColor:'#fff8e8'},
- header:{height:76,paddingHorizontal:20,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
- brand:{fontSize:22,fontWeight:'800',color:'#292929'},
- subtitle:{fontSize:12,color:'#777'},
  content:{padding:18,paddingBottom:100},
  orders:{padding:20,paddingBottom:100},
  dashboard:{padding:18,paddingBottom:110},
@@ -1566,8 +1584,4 @@ metricWide: {
  composer:{position:'absolute',bottom:5,left:18,right:18,flexDirection:'row',gap:8},
  msgInput:{flex:1,height:48,backgroundColor:'#fff',borderRadius:24,paddingHorizontal:17,elevation:2},
  send:{width:48,height:48,borderRadius:24,backgroundColor:'#e74747',alignItems:'center',justifyContent:'center'},
- nav:{position:'absolute',bottom:0,left:0,right:0,height:72,backgroundColor:'#fff',borderTopWidth:1,borderTopColor:'#e5e5e5',flexDirection:'row',justifyContent:'space-around',alignItems:'center'},
- navBtn:{alignItems:'center',justifyContent:'center',width:'25%'},
- navLabel:{fontSize:10,color:'#777',marginTop:3,fontWeight:'700'},
- active:{color:'#d33'}
 });

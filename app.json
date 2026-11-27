@@ -4,7 +4,7 @@
     "slug": "porta-a-porta",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-font",
       "expo-sqlite"
