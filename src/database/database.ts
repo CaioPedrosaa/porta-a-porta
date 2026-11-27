@@ -224,8 +224,6 @@ export async function seedDatabase(): Promise<void> {
   }>(
     `SELECT id, titulo, status FROM produto ORDER BY id`
   );
-
-  console.log('DIAGNÓSTICO DOS PRODUTOS:', produtosNoBanco);
 }
 
 export async function getProducts() {
@@ -334,28 +332,34 @@ export async function getDemoOrderIds(): Promise<{
 export async function getOrders(compradorId: number): Promise<{
   id: number;
   seller: string;
+  sellerId: number;
   product: string;
   price: number;
   image: string;
   status: string;
+  orderedAt: string;
 }[]> {
   const database = await getDatabase();
 
   const orders = await database.getAllAsync<{
     id: number;
     seller: string;
+    sellerId: number;
     product: string;
     price: number;
     image: string | null;
     status: string;
+    orderedAt: string;
   }>(
     `SELECT
        pedido.id AS id,
        COALESCE(MIN(usuario.nome), 'Vendedor') AS seller,
+       MIN(produto.vendedor_id) AS sellerId,
        GROUP_CONCAT(produto.titulo, ' + ') AS product,
        SUM(item_pedido.quantidade * item_pedido.preco_unitario) AS price,
        MIN(produto.foto_url) AS image,
-       pedido.status_entrega AS status
+       pedido.status_entrega AS status,
+       pedido.data_pedido AS orderedAt
      FROM pedido
      INNER JOIN item_pedido
        ON item_pedido.pedido_id = pedido.id
@@ -935,7 +939,7 @@ export async function getSellerSalesSummary(vendedorId: number): Promise<{
      INNER JOIN produto
        ON produto.id = item_pedido.produto_id
      WHERE produto.vendedor_id = ?
-       AND pedido.status_entrega != 'CANCELADO'`,
+       AND pedido.status_entrega = 'FINALIZADO'`,
     vendedorId
   );
 
@@ -1376,15 +1380,7 @@ export async function getSellerMonthlySales(
   vendedorId: number,
   ano: number
 ): Promise<{ mes: number; faturamento: number }[]> {
-  console.log('MENSAL 1: entrando na função');
-
   const database = await getDatabase();
-  console.log('MENSAL 2: banco obtido');
-
-  console.log(
-    'MENSAL 3: getAllAsync é função?',
-    typeof database.getAllAsync
-  );
 
   const inicio = `${ano}-01-01T03:00:00.000Z`;
   const fim = `${ano + 1}-01-01T03:00:00.000Z`;
@@ -1412,7 +1408,6 @@ export async function getSellerMonthlySales(
     fim
   );
 
-  console.log('MENSAL 4: consulta concluída', resultado);
 
   return resultado;
 }

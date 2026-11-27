@@ -23,6 +23,8 @@ import {
 getProductsBySeller,
 updateProduct,
 deactivateProduct,
+getSellerRating,
+createReview,
 } from './src/database/database';
 
 type Product = { id: number; seller: string; name: string; price: number; image: string };
@@ -35,38 +37,54 @@ type SellerProduct = {
   status: string;
   condominio_id: number;
 };
-type Order = { id:number; seller:string; product:string; price:number; image:string; status:string };
+type Order = {
+  id: number;
+  seller: string;
+  sellerId: number;
+  product: string;
+  price: number;
+  image: string;
+  status: string;
+  orderedAt: string;
+};
 type Chat = {
   id: number;
   pedidoId: number;
   name: string;
   preview: string;
   time: string;
+  // Quem está lendo e escrevendo nesta conversa: comprador num caso, vendedor no
+  // outro. Vem por conversa, nunca de um modo global.
+  viewerId: number;
 };
-
-const fallbackProducts: Order[] = [
-  {
-    id: 1001,
-    seller: 'Padaria da dona Roberta',
-    product: 'Misto Quente',
-    price: 29.5,
-    image: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=600',
-    status: 'Pedido Finalizado'
-  },
-  {
-    id: 1002,
-    seller: 'Padaria da dona Roberta',
-    product: 'Hamburguer Duplo',
-    price: 39.9,
-    image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600',
-    status: 'Pedido Finalizado'
-  }
-];
-
 
 const money=(v:number)=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 
-type Screen = 'home'|'orders'|'cart'|'profile'|'sellerProfile'|'sellerDashboard'|'sellerProductForm'|'chat'|'conversation';
+// Reaproveitam cores que o arquivo já usa. Viram token de verdade no Bloco 0.
+const STAR_ON = '#e74747';
+const STAR_OFF = '#777';
+
+const dateTime = (iso: string) => {
+  const parsed = new Date(iso);
+
+  if (Number.isNaN(parsed.getTime())) return '';
+
+  return parsed.toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const currentMonthLabel = () => {
+  const month = new Date().toLocaleDateString('pt-BR', { month: 'long' });
+
+  return month.charAt(0).toUpperCase() + month.slice(1);
+};
+
+type Screen = 'home'|'orders'|'cart'|'profile'|'sellerProfile'|'sellerDashboard'|'sellerProductForm'|'chat'|'conversation'|'review';
 export default function App(){
 
   
@@ -78,7 +96,6 @@ useEffect(() => {
 
       const data = await getProducts();
 
-console.log('PRODUTOS NO SQLITE:', data.map(p => p.titulo));
 
 setProducts(
   data.map((p) => ({
@@ -93,7 +110,6 @@ setProducts(
 await loadOrders();
 await loadChats();
 
-console.log('SQLite pronto! Produtos carregados:', data.length);
 } catch (error) {
   console.error('Erro ao carregar produtos do SQLite:', error);
 }
@@ -146,55 +162,16 @@ const [selectedChat, setSelectedChat] = useState<any>(null);
 const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 const [currentUserId, setCurrentUserId] = useState<number | null>(null);
 const [chats, setChats] = useState<Chat[]>([]);
+const [sellerRating, setSellerRating] = useState({ media: 0, totalAvaliacoes: 0 });
+const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
+const [reviewScore, setReviewScore] = useState(0);
+const [reviewComment, setReviewComment] = useState('');
+const [reviewSaving, setReviewSaving] = useState(false);
 
 const filtered = products.filter(p =>
   p.name.toLowerCase().includes(search.toLowerCase())
 );
 
-async function testDatabase() {
-  try {
-    const database = await getDatabase();
-
-    const tables = [
-      'usuario',
-      'produto',
-      'pedido',
-      'item_pedido',
-      'avaliacao',
-      'conversa',
-      'mensagem_chat',
-    ];
-
-    const results: string[] = [];
-
-    for (const table of tables) {
-      const rows = await database.getAllAsync<{
-        from: string;
-        table: string;
-        to: string;
-      }>(`PRAGMA foreign_key_list("${table}")`);
-
-      results.push(
-        `${table}: ${
-          rows.length
-            ? rows.map((r) => `${r.from} → ${r.table}.${r.to}`).join(', ')
-            : 'sem chaves estrangeiras'
-        }`
-      );
-    }
-
-    console.log('RELACIONAMENTOS:', results);
-
-    Alert.alert('Relacionamentos do banco', results.join('\n\n'));
-  } catch (error) {
-    console.error('Erro ao verificar relacionamentos:', error);
-
-    Alert.alert(
-      'Erro',
-      error instanceof Error ? error.message : String(error)
-    );
-  }
-}
 
 async function loadOrders() {
   try {
@@ -226,6 +203,7 @@ async function loadSellerProducts() {
     const data = await getProductsBySeller(vendedorId);
 
     setSellerProducts(data);
+    setSellerRating(await getSellerRating(vendedorId));
   } catch (error) {
     console.error('Erro ao carregar produtos do vendedor:', error);
     Alert.alert('Erro', 'Não foi possível carregar seus produtos.');
@@ -349,6 +327,7 @@ async function loadChats() {
                 { hour: '2-digit', minute: '2-digit' }
               )
             : '',
+          viewerId: ids.compradorId,
         };
       })
     );
@@ -360,16 +339,83 @@ async function loadChats() {
   }
 }
 
-async function loadConversation(chat: Chat) {
+function openReview(order: Order) {
+  setReviewOrder(order);
+  setReviewScore(0);
+  setReviewComment('');
+  setScreen('review');
+}
+
+async function submitReview() {
+  if (!reviewOrder || reviewScore === 0 || reviewSaving) return;
+
+  setReviewSaving(true);
+
   try {
     const ids = await getDemoOrderIds();
 
+    await createReview({
+      pedidoId: reviewOrder.id,
+      compradorId: ids.compradorId,
+      vendedorId: reviewOrder.sellerId,
+      nota: reviewScore,
+      comentario: reviewComment,
+    });
+
+    await loadOrders();
+
+    setReviewOrder(null);
+    setScreen('orders');
+
+    Alert.alert('Avaliação enviada', 'Obrigado por avaliar este pedido.');
+  } catch (error) {
+    // createReview já valida nota, dono do pedido, status e avaliação repetida;
+    // a mensagem dele é a que o usuário precisa ler.
+    Alert.alert(
+      'Não foi possível avaliar',
+      error instanceof Error
+        ? error.message
+        : 'Tente de novo em instantes.'
+    );
+  } finally {
+    setReviewSaving(false);
+  }
+}
+
+function openChats() {
+  setScreen('chat');
+  loadChats();
+}
+
+async function openSellerConversation(pedido: {
+  id: number;
+  nome_comprador: string;
+}) {
+  try {
+    const vendedorId = await getDemoSellerId();
+
+    await loadConversation({
+      id: pedido.id,
+      pedidoId: pedido.id,
+      name: pedido.nome_comprador,
+      preview: '',
+      time: '',
+      viewerId: vendedorId,
+    });
+  } catch (error) {
+    console.error('Erro ao abrir a conversa do pedido:', error);
+    Alert.alert('Erro', 'Não foi possível abrir a conversa deste pedido.');
+  }
+}
+
+async function loadConversation(chat: Chat) {
+  try {
     const mensagens = await getMessagesByOrderForParticipant(
       chat.pedidoId,
-      ids.compradorId
+      chat.viewerId
     );
 
-    setCurrentUserId(ids.compradorId);
+    setCurrentUserId(chat.viewerId);
     setChatMessages(mensagens);
     setSelectedChat(chat);
     setScreen('conversation');
@@ -382,19 +428,7 @@ async function loadConversation(chat: Chat) {
 async function loadSellerSummary() {
   
 try {
-  console.log('ETAPA 1: buscando vendedor');
   const vendedorId = await getDemoSellerId();
-  try {
-  const testeMensal = await getSellerMonthlySales(
-    vendedorId,
-    new Date().getFullYear()
-  );
-  console.log('TESTE MENSAL OK:', testeMensal);
-} catch (erro) {
-  console.log('ERRO TESTE MENSAL:', erro);
-}
-
-  console.log('ETAPA 1 OK:', vendedorId);
 
 const anoAtual = new Date().getFullYear();
 const monthlyData = await getSellerMonthlySales(vendedorId, anoAtual);
@@ -424,25 +458,19 @@ setMonthlySales(monthlyData);
       Date.UTC(year, month + 1, 1, 3, 0, 0, 0)
     );
 
-    console.log('ETAPA 2: buscando resumo');
     const summary = await getSellerSalesSummary(vendedorId);
-    console.log('ETAPA 2 OK:', summary);
 
-    console.log('ETAPA 3: buscando receita diária');
     const daily = await getSellerSalesByPeriod(
       vendedorId,
       startOfDay.toISOString(),
       endOfDay.toISOString()
     );
-    console.log('ETAPA 3 OK:', daily);
 
-    console.log('ETAPA 4: buscando receita mensal');
     const monthly = await getSellerSalesByPeriod(
       vendedorId,
       startOfMonth.toISOString(),
       endOfMonth.toISOString()
     );
-    console.log('ETAPA 4 OK:', monthly);
 
     setSalesSummary(summary);
 setDailyRevenue(daily.faturamentoTotal);
@@ -485,23 +513,10 @@ async function checkout() {
       })),
     });
 
-    const p = cart[0];
-    const total = cart.reduce((s, x) => s + x.price, 0);
-
-    setOrders((o) => [
-      {
-        id: pedidoId,
-        seller: p.seller,
-        product:
-          cart.length > 1
-            ? `${p.name} + ${cart.length - 1} item(ns)`
-            : p.name,
-        price: total,
-        image: p.image,
-        status: 'Pedido Pendente',
-      },
-      ...o,
-    ]);
+    // Relê do banco em vez de montar o pedido na mão: assim a data e o vendedor
+    // vêm da linha real, e a conversa nova entra na lista de mensagens.
+    await loadOrders();
+    await loadChats();
 
     setCart([]);
     setScreen('orders');
@@ -547,6 +562,7 @@ async function checkout() {
     await updateOrderStatus(id, vendedorId, nextStatus);
     await loadSellerOrders();
     await loadSellerSummary();
+    await loadOrders();
 
     Alert.alert('Sucesso', 'Status atualizado com sucesso!');
   } catch (error) {
@@ -563,18 +579,17 @@ async function handleSendMessage() {
   if (!message.trim() || !selectedChat) return;
 
   try {
-    const ids = await getDemoOrderIds();
     const textoEnviado = message.trim();
 
     await sendMessageToDatabase({
       pedidoId: selectedChat.pedidoId,
-      remetenteId: ids.compradorId,
+      remetenteId: selectedChat.viewerId,
       texto: textoEnviado,
     });
 
     const mensagensAtualizadas = await getMessagesByOrderForParticipant(
       selectedChat.pedidoId,
-      ids.compradorId
+      selectedChat.viewerId
     );
 
     setChatMessages(mensagensAtualizadas);
@@ -597,7 +612,7 @@ async function handleSendMessage() {
       <Text style={s.subtitle}>Compre de quem mora perto</Text>
      </View>
 
-     <Pressable onPress={()=>setScreen('chat')}>
+     <Pressable onPress={openChats}>
       <Ionicons name="chatbubble-ellipses-outline" size={25} color="#333"/>
      </Pressable>
     </View>
@@ -657,17 +672,20 @@ async function handleSendMessage() {
 
         <View style={s.bottom}>
          <View>
-          <Text style={s.date}>15/03/2026 15:42</Text>
+          <Text style={s.date}>{dateTime(o.orderedAt)}</Text>
           <Text style={s.orderPrice}>{money(o.price)}</Text>
          </View>
 
          <View style={s.actions}>
-          <Pressable
-           style={s.gray}
-           onPress={()=>Alert.alert('Avaliação','Tela de avaliação em desenvolvimento.')}
-          >
-           <Text style={s.grayText}>Avaliar pedido</Text>
-          </Pressable>
+          {o.status==='Pedido Finalizado' &&
+           <Pressable
+            style={s.gray}
+            accessibilityLabel={`Avaliar o pedido ${o.id} de ${o.seller}`}
+            onPress={()=>openReview(o)}
+           >
+            <Text style={s.grayText}>Avaliar pedido</Text>
+           </Pressable>
+          }
 
           <Pressable
            style={s.redSmall}
@@ -717,12 +735,6 @@ async function handleSendMessage() {
     {screen === 'profile' && (
     
   <ScrollView contentContainerStyle={s.profile}>
-    <Pressable
-      style={s.redWide}
-      onPress={testDatabase}
-    >
-      <Text style={s.white}>TESTAR BANCO DE DADOS</Text>
-    </Pressable>
       <Ionicons name="person-circle-outline" size={90} color="#d33"/>
       <Text style={s.title}>Meu perfil</Text>
       <Text style={s.profileText}>Caio Matos</Text>
@@ -767,7 +779,7 @@ async function handleSendMessage() {
 
   <Pressable
   style={s.menuCard}
-  onPress={() => setScreen('chat')}
+  onPress={openChats}
 >
   <Ionicons name="chatbubbles-outline" size={24} color="#d33" />
   <View style={{ flex: 1 }}>
@@ -792,7 +804,15 @@ async function handleSendMessage() {
        </View>
 
        <Text style={s.sellerBig}>Padaria da dona Roberta</Text>
-       <Text style={s.sellerRating}>★ 4,9 • 126 avaliações</Text>
+       <Text style={s.sellerRating}>
+        {sellerRating.totalAvaliacoes === 0
+         ? 'Sem avaliações ainda'
+         : `★ ${sellerRating.media.toFixed(1).replace('.', ',')} • ${
+            sellerRating.totalAvaliacoes === 1
+             ? '1 avaliação'
+             : `${sellerRating.totalAvaliacoes} avaliações`
+           }`}
+       </Text>
        <Text style={s.sellerAddress}>Bloco A • funciona de 08h às 19h</Text>
       </View>
 
@@ -847,6 +867,14 @@ async function handleSendMessage() {
     <Text style={s.white}>Avançar status do pedido</Text>
   </Pressable>
 )}
+
+<Pressable
+  style={s.gray}
+  accessibilityLabel={`Conversar com ${pedido.nome_comprador} sobre o pedido ${pedido.id}`}
+  onPress={() => openSellerConversation(pedido)}
+>
+  <Text style={s.grayText}>Conversar com o cliente</Text>
+</Pressable>
 
 </View>
 ))
@@ -975,11 +1003,18 @@ async function handleSendMessage() {
 
     {screen==='sellerDashboard'&&
      <ScrollView contentContainerStyle={s.dashboard}>
-      <Back title="Dashboard de Vendas" onPress={()=>setScreen('sellerProfile')}/>
+      <Back
+       title="Dashboard de Vendas"
+       onPress={()=>{
+        setScreen('sellerProfile');
+        loadSellerOrders();
+        loadSellerProducts();
+       }}
+      />
 
       <View style={s.dashboardTop}>
        <Text style={s.dashStore}>Padaria da dona Roberta</Text>
-       <Text style={s.dashPeriod}>Visão geral • Setembro</Text>
+       <Text style={s.dashPeriod}>Visão geral • {currentMonthLabel()}</Text>
       </View>
 
       
@@ -1147,6 +1182,72 @@ async function handleSendMessage() {
      </ScrollView>
     }
 
+    {screen==='review'&&reviewOrder&&
+     <ScrollView contentContainerStyle={s.content}>
+      <Back title="Avaliar pedido" onPress={()=>setScreen('orders')}/>
+
+      <View style={s.infoCard}>
+       <Text style={s.productName}>{reviewOrder.seller}</Text>
+       <Text style={s.infoText}>{reviewOrder.product}</Text>
+       <Text style={s.infoText}>
+        Pedido #{reviewOrder.id} • {money(reviewOrder.price)}
+       </Text>
+      </View>
+
+      <Text style={s.sectionTitle}>Que nota você dá?</Text>
+
+      <View style={s.starRow}>
+       {[1,2,3,4,5].map(nota=>
+        <Pressable
+         key={nota}
+         style={s.star}
+         accessibilityRole="button"
+         accessibilityLabel={nota===1?'1 estrela':`${nota} estrelas`}
+         accessibilityState={{selected:reviewScore===nota}}
+         onPress={()=>setReviewScore(nota)}
+        >
+         <Ionicons
+          name={nota<=reviewScore?'star':'star-outline'}
+          size={34}
+          color={nota<=reviewScore?STAR_ON:STAR_OFF}
+         />
+        </Pressable>
+       )}
+      </View>
+
+      <Text style={s.sectionTitle}>Quer contar o que achou?</Text>
+
+      <TextInput
+       style={[s.formInput,s.reviewComment]}
+       value={reviewComment}
+       onChangeText={setReviewComment}
+       placeholder="Opcional, até 500 caracteres"
+       accessibilityLabel="Comentário sobre o pedido"
+       multiline
+       maxLength={500}
+      />
+
+      <Pressable
+       style={[s.redWide,(reviewScore===0||reviewSaving)&&s.disabled]}
+       disabled={reviewScore===0||reviewSaving}
+       accessibilityRole="button"
+       accessibilityLabel="Enviar avaliação"
+       accessibilityState={{disabled:reviewScore===0||reviewSaving}}
+       onPress={submitReview}
+      >
+       <Text style={s.white}>
+        {reviewSaving?'Enviando...':'Enviar avaliação'}
+       </Text>
+      </Pressable>
+
+      {reviewScore===0&&
+       <Text style={[s.grayText,s.reviewHint]}>
+        Escolha de 1 a 5 estrelas para poder enviar.
+       </Text>
+      }
+     </ScrollView>
+    }
+
     {screen==='chat'&&
      <ScrollView contentContainerStyle={s.content}>
       <Back title="Mensagens" onPress={()=>setScreen('profile')}/>
@@ -1177,7 +1278,7 @@ async function handleSendMessage() {
 
     {screen==='conversation'&&selectedChat&&
      <View style={s.conversation}>
-      <Back title={selectedChat.name} onPress={()=>setScreen('chat')}/>
+      <Back title={selectedChat.name} onPress={openChats}/>
 
       <ScrollView contentContainerStyle={s.messages}>
   {chatMessages.map((msg) => (
@@ -1370,6 +1471,11 @@ deactivateButtonText: {
  orderPrice:{fontSize:18,fontWeight:'900',color:'#333',marginTop:7},
  actions:{flexDirection:'row',gap:7,alignItems:'center'},
  gray:{backgroundColor:'#e9e9e9',borderRadius:8,paddingVertical:8,paddingHorizontal:10,elevation:1},
+ starRow:{flexDirection:'row',gap:8,marginBottom:4},
+ star:{width:44,height:44,alignItems:'center',justifyContent:'center'},
+ reviewComment:{minHeight:96,textAlignVertical:'top',paddingTop:12},
+ disabled:{opacity:0.4},
+ reviewHint:{fontSize:13,fontWeight:'400',marginTop:8,textAlign:'center'},
  grayText:{color:'#555',fontWeight:'800',fontSize:10},
  redSmall:{backgroundColor:'#e74747',borderRadius:8,paddingVertical:8,paddingHorizontal:10},
  status:{marginTop:12,backgroundColor:'#555',borderRadius:8,paddingVertical:8,alignItems:'center'},
