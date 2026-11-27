@@ -1,3 +1,4 @@
+export { ChatScreen } from './ChatScreen';
 export { InviteScreen } from './InviteScreen';
 export { LoginScreen } from './LoginScreen';
 export { SellerProductFormScreen } from './SellerProductFormScreen';

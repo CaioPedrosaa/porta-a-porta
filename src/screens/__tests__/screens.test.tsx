@@ -13,8 +13,8 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { InviteScreen, LoginScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
-import { Button } from '../../components';
+import { ChatScreen, InviteScreen, LoginScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
+import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
 
@@ -111,5 +111,31 @@ describe('seller screens render with an empty AppState', () => {
     );
     expect(texts(editing)).toContain('Salvar alterações');
     expect(texts(editing)).not.toContain('Cadastrar produto');
+  });
+});
+
+describe('chat screens render with an empty AppState', () => {
+  it('ChatScreen', () => {
+    const conversa = { id: 3, pedidoId: 12, name: 'Marta Souza', preview: 'Já saiu do forno', time: '14:05' };
+    const app = makeAppState({ screen: 'chat', chats: [conversa] });
+    const tree = render(<ChatScreen app={app} />);
+
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining([
+        'Mensagens',
+        'Converse diretamente com moradores e vendedores do condomínio.',
+        'Marta Souza',
+        'Já saiu do forno',
+        '14:05',
+      ]),
+    );
+
+    tree.root.findByType(ListRow).props.onPress();
+    expect(app.loadConversation).toHaveBeenCalledWith(conversa);
+
+    const empty = render(<ChatScreen app={makeAppState({ screen: 'chat' })} />);
+    expect(texts(empty)).toEqual(
+      expect.arrayContaining(['Nenhuma conversa ainda', 'Cada pedido abre uma conversa com quem cozinhou.']),
+    );
   });
 });
