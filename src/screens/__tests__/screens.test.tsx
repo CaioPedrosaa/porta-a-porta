@@ -14,7 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
+import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
 import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
@@ -374,5 +374,67 @@ describe('review screen renders with an empty AppState', () => {
     expect(send.props.disabled).toBe(false);
     send.props.onPress();
     expect(scored.submitReview).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('residents screen renders with an empty AppState', () => {
+  const sindico: Account = { ...account('CONFIRMADO'), tipo: 'SINDICO' };
+
+  it('ResidentsScreen', () => {
+    const app = makeAppState({ screen: 'residents', account: sindico, isSindico: true });
+    const empty = render(<ResidentsScreen app={app} account={sindico} />);
+
+    // No invite, nobody waiting, nobody confirmed: every empty state speaks.
+    expect(texts(empty)).toEqual(
+      expect.arrayContaining([
+        'Quem entra no prédio',
+        '—',
+        'Nenhum código ativo. Gere um para que os moradores possam se cadastrar.',
+        'Aguardando sua confirmação',
+        'Ninguém esperando',
+        'Quando um vizinho se cadastrar com o código, ele aparece aqui.',
+        '0 moradores confirmados',
+        'O condomínio em si é cadastrado pelo operador do app, a pedido do síndico. Não é autoatendimento: prédio falso derruba a premissa inteira.',
+      ]),
+    );
+    expect(empty.root.findAllByType(Button).map((b) => b.props.title)).toEqual(['Gerar código']);
+
+    // With an invite and residents: the code, the building, and the handlers.
+    const joao = { id: 5, nome: 'Joao Lima', bloco_unidade: 'Bloco B, apto 202', email: 'joao@example.com', tipo_usuario: 'COMPRADOR', status: 'PENDENTE' as const };
+    const ana = { id: 6, nome: 'Ana Reis', bloco_unidade: 'Bloco C, apto 303', email: 'ana@example.com', tipo_usuario: 'SINDICO', status: 'CONFIRMADO' as const };
+    const full = makeAppState({
+      screen: 'residents',
+      account: sindico,
+      isSindico: true,
+      invite: { id: 1, codigo: 'ABC123', expira_em: '2026-12-01T12:00:00.000Z' },
+      pendingResidents: [joao],
+      confirmedResidents: [ana],
+    });
+    const tree = render(<ResidentsScreen app={full} account={sindico} />);
+    const lines = texts(tree);
+
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        'ABC123',
+        'Gerar um código novo faz o anterior parar de valer.',
+        'Joao Lima',
+        'Bloco B, apto 202',
+        'joao@example.com',
+        'Ana Reis',
+        'síndico',
+        '1 morador confirmado',
+      ]),
+    );
+    expect(lines.some((line) => line.startsWith('Código ativo do Condominio Teste. Compartilhe no grupo do prédio; ele vale até '))).toBe(true);
+    expect(lines).not.toContain('Ninguém esperando');
+
+    const buttons = tree.root.findAllByType(Button);
+    expect(buttons.map((b) => b.props.title)).toEqual(['Gerar código novo', 'Confirmar', 'Recusar']);
+    buttons[0].props.onPress();
+    expect(full.renewInvite).toHaveBeenCalledTimes(1);
+    buttons[1].props.onPress();
+    expect(full.decideResident).toHaveBeenCalledWith(joao, 'CONFIRMADO');
+    buttons[2].props.onPress();
+    expect(full.decideResident).toHaveBeenCalledWith(joao, 'RECUSADO');
   });
 });
