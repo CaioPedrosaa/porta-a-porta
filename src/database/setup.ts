@@ -89,14 +89,6 @@ export async function seedDatabase(): Promise<void> {
     );
   }
 
-  const vendedor = await database.getFirstAsync<{ id: number }>(
-    `SELECT id FROM usuario WHERE email = ?`,
-    'roberta@email.com'
-  );
-
-  if (!vendedor) {
-    throw new Error('Não foi possível localizar a vendedora de demonstração.');
-  }
 
   const sindico = await database.getFirstAsync<{ id: number }>(
     `SELECT id FROM usuario WHERE email = ?`,
@@ -122,34 +114,103 @@ export async function seedDatabase(): Promise<void> {
     );
   }
 
+  // Three stores, not one. The showcase lists stores now, and a list with a
+  // single row demonstrates nothing -- it cannot even show that tapping opens
+  // that store's menu. The two extra sellers are residents this seed already
+  // creates, so nobody was invented, and one of them is the manager, which is
+  // the app's own point that the same person buys and sells (DESIGN.md
+  // section 5).
   const produtos = [
     {
+      vendedor: 'roberta@email.com',
       titulo: 'Misto Quente',
       descricao: 'Misto quente artesanal',
       preco: 29.5,
       foto: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=600',
     },
     {
+      vendedor: 'roberta@email.com',
       titulo: 'Hamburguer Duplo',
       descricao: 'Hambúrguer artesanal',
       preco: 39.9,
       foto: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600',
     },
     {
+      vendedor: 'roberta@email.com',
       titulo: 'Bolo de Chocolate',
       descricao: 'Bolo de chocolate caseiro',
       preco: 25,
       foto: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600',
     },
     {
+      vendedor: 'roberta@email.com',
       titulo: 'Suco Natural 1L',
       descricao: 'Suco natural de frutas',
       preco: 12,
       foto: 'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=600',
     },
+    // Sem foto de propósito: na tela isso vira o placeholder tingido por
+    // categoria do DESIGN.md seção 6, que é melhor do que uma URL inventada
+    // que pode responder 404 no dia da apresentação.
+    {
+      vendedor: 'caio@email.com',
+      titulo: 'Coxinha de frango (6un)',
+      descricao: 'Massa caseira, recheio de frango desfiado com catupiry',
+      preco: 24,
+      foto: null,
+    },
+    {
+      vendedor: 'caio@email.com',
+      titulo: 'Marmita executiva',
+      descricao: 'Arroz, feijão, salada e a proteína do dia',
+      preco: 22,
+      foto: null,
+    },
+    {
+      vendedor: 'caio@email.com',
+      titulo: 'Pão de fermentação natural',
+      descricao: 'Fornada do dia, 700g',
+      preco: 28,
+      foto: null,
+    },
+    {
+      vendedor: 'davi@email.com',
+      titulo: 'Brigadeiro gourmet (12un)',
+      descricao: 'Chocolate belga e granulado crocante',
+      preco: 32,
+      foto: null,
+    },
+    {
+      vendedor: 'davi@email.com',
+      titulo: 'Café coado 500ml',
+      descricao: 'Grão moído na hora, sem açúcar',
+      preco: 10,
+      foto: null,
+    },
   ];
 
+  // Os ids saem uma vez por vendedor, não uma por produto: nove produtos de
+  // três pessoas são três consultas, não nove.
+  const vendedores = new Map<string, number>();
+
+  for (const email of new Set(produtos.map((produto) => produto.vendedor))) {
+    const vendedor = await database.getFirstAsync<{ id: number }>(
+      `SELECT id FROM usuario WHERE email = ?`,
+      email
+    );
+
+    if (!vendedor) {
+      throw new Error(
+        `Não foi possível localizar o vendedor de demonstração ${email}.`
+      );
+    }
+
+    vendedores.set(email, vendedor.id);
+  }
+
   for (const produto of produtos) {
+    const vendedorId = vendedores.get(produto.vendedor) as number;
+
     await database.runAsync(
       `INSERT INTO produto
         (vendedor_id, condominio_id, titulo, descricao, preco, foto_url)
@@ -158,13 +219,13 @@ export async function seedDatabase(): Promise<void> {
          SELECT 1 FROM produto
          WHERE vendedor_id = ? AND titulo = ?
        )`,
-      vendedor.id,
+      vendedorId,
       condominio.id,
       produto.titulo,
       produto.descricao,
       produto.preco,
       produto.foto,
-      vendedor.id,
+      vendedorId,
       produto.titulo
     );
   }

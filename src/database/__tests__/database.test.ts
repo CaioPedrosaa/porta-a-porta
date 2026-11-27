@@ -93,9 +93,9 @@ expect(sql).toContain('ORDER BY produto.id');
 
   
 test('3. Deve verificar os dados antes de evitar duplicações', async () => {
-  mockDatabase.getFirstAsync
-    .mockResolvedValueOnce({ id: 1 }) // condomínio
-    .mockResolvedValueOnce({ id: 1 }); // vendedor
+  // O seed pergunta o id do condomínio, o do síndico e o de cada vendedor
+  // do cardápio de demonstração -- todos respondem a mesma linha aqui.
+  mockDatabase.getFirstAsync.mockResolvedValue({ id: 1 });
 
   mockDatabase.getAllAsync.mockResolvedValue([
     { id: 1, titulo: 'Misto Quente', status: 'ATIVO' },
