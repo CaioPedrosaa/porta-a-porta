@@ -42,23 +42,14 @@ const TABS: Tab<'home' | 'orders' | 'chat' | 'profile'>[] = [
 export default function App(){
  const app = useAppState();
  const {
-  booting, account, isSindico,
-  screen, setScreen, search, setSearch, cart, orders, sellerOrders,
-  message, setMessage, products, activeSellerProducts,
-  filteredStores, selectedStore, storeMenu, storeLoading, openStore, closeStore,
-  productTitle, setProductTitle, productDescription, setProductDescription,
-  productPrice, setProductPrice, productImage, setProductImage,
+  booting, account,
+  screen, setScreen, cart,
+  selectedStore, closeStore,
+  setProductTitle, setProductDescription, setProductPrice, setProductImage,
   editingProductId, setEditingProductId,
-  recentSales, salesSummary, dailyRevenue, monthlyRevenue, monthlySales,
-  selectedChat, chatMessages, currentUserId, chats, sellerRating,
-  confirmSignOut, openResidents, pendingResidents, confirmedResidents,
-  invite, decideResident, renewInvite,
-  reviewOrder, reviewScore, setReviewScore, reviewComment, setReviewComment,
-  reviewSaving,
-  loadSellerOrders, loadSellerProducts, saveSellerProduct,
-  handleDeactivateSellerProduct, openReview, submitReview, openChats,
-  openSellerConversation, loadConversation, loadSellerSummary,
-  add, checkout, advance, handleSendMessage,
+  selectedChat, reviewOrder,
+  loadSellerOrders, loadSellerProducts, openChats,
+  add, checkout,
  } = app;
  const t = useTheme();
  const [cartOpen,setCartOpen] = React.useState(false);
