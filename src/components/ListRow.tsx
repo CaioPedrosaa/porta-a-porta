@@ -15,6 +15,12 @@ type Props = {
   lead?: keyof typeof indent;
   /** Price, pill, chevron -- whatever closes the row. */
   right?: React.ReactNode;
+  /**
+   * Uma faixa de largura inteira sob a linha, dentro da mesma célula. É onde
+   * vão as ações: dentro da coluna do meio elas disputam espaço com o texto e
+   * quebram linha, aqui elas têm a largura da tela.
+   */
+  footer?: React.ReactNode;
   onPress?: () => void;
   disabled?: boolean;
   /** A row that is the current choice, not a row that is merely pressed. */
@@ -35,6 +41,7 @@ export function ListRow({
   left,
   lead = left ? 'avatar' : 'text',
   right,
+  footer,
   onPress,
   disabled,
   selected,
@@ -78,6 +85,10 @@ export function ListRow({
         {right}
         {chevron && <Ionicons name="chevron-forward" size={18} color={theme.colors.ink3} />}
       </View>
+
+      {!!footer && (
+        <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>{footer}</View>
+      )}
 
       {!last && (
         <View

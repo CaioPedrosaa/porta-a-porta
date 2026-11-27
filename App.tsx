@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, SafeAreaView, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
 import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque';
@@ -27,18 +27,23 @@ import {
   TabBar,
   Text,
   formatBRL,
+  hairlineWidth,
   type Tab,
 } from './src/components';
-import { radius, spacing, touchTarget, useTheme } from './src/theme';
+import { radius, spacing, touchTarget, useTheme, weight } from './src/theme';
 import { useAppState } from './src/data/useAppState';
+import type { Product } from './src/data/types';
 import { currentMonthLabel, dateTime } from './src/lib/format';
 
 const money = formatBRL;
 
-const TABS: Tab<'home' | 'orders' | 'cart' | 'profile'>[] = [
+// Quatro abas fixas, e o carrinho não é uma delas: ele é um destino momentâneo
+// -- você entra, confere e sai -- então vive no header como sheet, e a aba que
+// sobra fica com Mensagens, que é um lugar onde se volta (DESIGN.md seção 5).
+const TABS: Tab<'home' | 'orders' | 'chat' | 'profile'>[] = [
   { key: 'home', icon: 'storefront-outline', label: 'Vitrine' },
   { key: 'orders', icon: 'receipt-outline', label: 'Pedidos' },
-  { key: 'cart', icon: 'cart-outline', label: 'Carrinho' },
+  { key: 'chat', icon: 'chatbubble-ellipses-outline', label: 'Mensagens' },
   { key: 'profile', icon: 'person-outline', label: 'Perfil' },
 ];
 
@@ -64,6 +69,39 @@ export default function App(){
   add, checkout, advance, handleSendMessage,
  } = app;
  const t = useTheme();
+ const [cartOpen,setCartOpen] = React.useState(false);
+ const [sheetItem,setSheetItem] = React.useState<Product|null>(null);
+ const [sheetQty,setSheetQty] = React.useState(1);
+
+ // Por onde se volta, por tela. `null` é uma raiz de aba, e raiz não tem volta:
+ // é isso que decide se o header mostra a identidade do condomínio ou a seta.
+ const back =
+  screen==='store' ? {title:'Lojas da vizinhança',onPress:closeStore}
+  : screen==='residents' ? {title:'Moradores',onPress:()=>setScreen('profile')}
+  : screen==='sellerProfile' ? {title:'Perfil do vendedor',onPress:()=>setScreen('profile')}
+  : screen==='review' ? {title:'Avaliar pedido',onPress:()=>setScreen('orders')}
+  : screen==='conversation'&&selectedChat ? {title:selectedChat.name,onPress:openChats}
+  : screen==='sellerProductForm' ? {
+     title:editingProductId!==null?'Editar produto':'Novo produto',
+     onPress:()=>{
+      setScreen('sellerProfile');
+      setProductTitle('');
+      setProductDescription('');
+      setProductPrice('');
+      setProductImage('');
+      setEditingProductId(null);
+     },
+    }
+  : screen==='sellerDashboard' ? {
+     title:'Dashboard de vendas',
+     onPress:()=>{
+      setScreen('sellerProfile');
+      loadSellerOrders();
+      loadSellerProducts();
+     },
+    }
+  : null;
+
  const [fontsReady] = useFonts({
   BricolageGrotesque_600SemiBold,
   Inter_300Light,
@@ -104,22 +142,13 @@ export default function App(){
   <SafeAreaView style={{flex:1,backgroundColor:t.colors.surface2}}>
    <View style={{flex:1}}>
 
-    <View style={{height:64,paddingHorizontal:spacing.lg,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-     <View>
-      <Text role="store">Porta a Porta</Text>
-      <Text role="meta">Compre de quem mora perto</Text>
-     </View>
-
-     <Pressable
-      onPress={openChats}
-      accessibilityRole="button"
-      accessibilityLabel="Abrir mensagens"
-      hitSlop={spacing.md}
-      style={({pressed})=>({width:touchTarget,height:touchTarget,alignItems:'flex-end',justifyContent:'center',opacity:pressed?0.6:1})}
-     >
-      <Ionicons name="chatbubble-ellipses-outline" size={24} color={t.colors.ink as string}/>
-     </Pressable>
-    </View>
+    {/* O header existe na vitrine, que precisa do carrinho à mão, e em toda
+        tela em que se entrou, que precisa da volta. Nas outras abas o título
+        da própria tela já diz onde você está, e uma barra repetindo isso só
+        rouba altura. */}
+    {(screen==='home'||back)&&
+     <AppBar back={back} cartCount={cart.length} onCart={()=>setCartOpen(true)}/>
+    }
 
     {/* The showcase and the store stay mounted together, and the one behind
         goes away with `display:'none'` instead of unmounting: an unmounted
@@ -128,10 +157,6 @@ export default function App(){
     {(screen==='home'||screen==='store')&&
      <View style={{flex:1,display:screen==='home'?'flex':'none'}}>
       <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-       <Text role="screen" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.md}}>
-        Lojas da vizinhança
-       </Text>
-
        <View style={{paddingHorizontal:spacing.lg}}>
         <Field
          value={search}
@@ -189,55 +214,163 @@ export default function App(){
     }
 
     {screen==='store'&&selectedStore&&
-     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-      <Back title="Lojas da vizinhança" onPress={closeStore}/>
+     <View style={{flex:1}}>
+      <ScrollView contentContainerStyle={{paddingBottom:cart.length?96:spacing.xxl}}>
+       {/* A capa é o que faz a loja parecer uma loja e não mais uma lista. Sem
+           foto de fachada no banco, ela é o tom da marca com o ícone da
+           categoria -- o mesmo placeholder tingido do DESIGN.md seção 6. */}
+       <View style={{height:116,backgroundColor:t.brandSoft,alignItems:'center',justifyContent:'center'}}>
+        <Ionicons name="storefront" size={40} color={t.brand as string}/>
+       </View>
 
-      <View style={{flexDirection:'row',gap:spacing.md,paddingHorizontal:spacing.lg,alignItems:'flex-start'}}>
-       <Avatar size="logo" shape="rounded" icon="storefront"/>
+       <View style={{paddingHorizontal:spacing.lg,paddingTop:spacing.md,gap:spacing.md}}>
+        <View style={{flexDirection:'row',gap:spacing.md,alignItems:'flex-start'}}>
+         <Avatar size="logo" shape="rounded" icon="storefront"/>
 
-       <View style={{flex:1,minWidth:0,gap:spacing.xs}}>
-        <Text role="store">{selectedStore.name}</Text>
-        <Rating rating={selectedStore.rating} reviews={selectedStore.reviews}/>
-        <Text role="meta">{`${selectedStore.unit} • combine a entrega pelo chat`}</Text>
+         <View style={{flex:1,minWidth:0,gap:spacing.xs}}>
+          <Text role="store">{selectedStore.name}</Text>
+          <Rating rating={selectedStore.rating} reviews={selectedStore.reviews}/>
+         </View>
+        </View>
+
+        <View style={{flexDirection:'row',gap:spacing.xl,paddingTop:spacing.md,borderTopWidth:hairlineWidth,borderTopColor:t.colors.line as string}}>
+         <View style={{gap:1}}>
+          <Text role="meta">Unidade</Text>
+          <Text role="item">{selectedStore.unit}</Text>
+         </View>
+         <View style={{gap:1}}>
+          <Text role="meta">Entrega</Text>
+          <Text role="item">Combinada no chat</Text>
+         </View>
+        </View>
+       </View>
+
+       <SectionHeader title="Cardápio"/>
+
+       <List
+        loading={storeLoading}
+        empty={
+         <EmptyState
+          icon="pricetag-outline"
+          title="Essa loja não tem itens no ar"
+          message="Volte à vitrine e escolha outro vizinho."
+          action={{label:'Ver as lojas',onPress:closeStore}}
+         />
+        }
+       >
+        {/* A linha inteira abre o item: o preço fica sob o texto e a foto à
+            direita, como na proposta, e nenhum botão divide a célula. */}
+        {storeMenu.map((p,i)=>
+         <ListRow
+          key={p.id}
+          title={p.name}
+          subtitle={p.description??undefined}
+          right={<Avatar uri={p.image||null} size="thumb" shape="rounded"/>}
+          last={i===storeMenu.length-1}
+          accessibilityLabel={`${p.name}, ${formatBRL(p.price)}`}
+          onPress={()=>{setSheetQty(1);setSheetItem(p);}}
+         >
+          <View style={{marginTop:spacing.xs,alignItems:'flex-start'}}>
+           <Price value={p.price}/>
+          </View>
+         </ListRow>
+        )}
+       </List>
+      </ScrollView>
+
+      {/* A barra fixa é o caminho de volta ao carrinho sem subir até o header,
+          e só existe quando há o que conferir. */}
+      {!!cart.length&&
+       <View style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:spacing.lg,paddingTop:spacing.md,paddingBottom:spacing.md,backgroundColor:t.colors.surface,borderTopWidth:hairlineWidth,borderTopColor:t.colors.line as string}}>
+        <Button
+         title={`Ver carrinho · ${cart.length===1?'1 item':`${cart.length} itens`}`}
+         wide
+         onPress={()=>setCartOpen(true)}
+        />
+       </View>
+      }
+     </View>
+    }
+
+    {/* Sheet do item: a única porta de entrada do carrinho (DESIGN.md seção 5). */}
+    <Modal
+     visible={sheetItem!==null}
+     animationType="slide"
+     presentationStyle="pageSheet"
+     onRequestClose={()=>setSheetItem(null)}
+    >
+     {sheetItem&&
+      <View style={{flex:1,backgroundColor:t.colors.surface2}}>
+       <ScrollView contentContainerStyle={{paddingBottom:spacing.xl}}>
+        {/* A foto ocupa o topo inteiro do sheet, sem barra acima dela: é a
+            primeira coisa que decide se a pessoa quer o item (proposta, tela
+            `sheet`). O fechar flutua sobre ela, num disco escuro que funciona
+            tanto sobre foto clara quanto escura. Sem foto, o mesmo bloco
+            tingido das listas. */}
+        {sheetItem.image
+         ? <Image source={{uri:sheetItem.image}} style={{width:'100%',height:270}}/>
+         : <View style={{width:'100%',height:270,backgroundColor:t.brandSoft,alignItems:'center',justifyContent:'center'}}>
+            <Ionicons name="pricetag" size={52} color={t.brand as string}/>
+           </View>
+        }
+
+        <View style={{paddingHorizontal:spacing.lg,paddingTop:spacing.lg,gap:spacing.sm}}>
+         <Text role="store">{sheetItem.name}</Text>
+         {!!sheetItem.description&&<Text role="body">{sheetItem.description}</Text>}
+         <Price value={sheetItem.price} size="total"/>
+         <Text role="meta">{`${sheetItem.seller} • o pagamento é combinado na entrega`}</Text>
+        </View>
+       </ScrollView>
+
+       <Pressable
+        onPress={()=>setSheetItem(null)}
+        accessibilityRole="button"
+        accessibilityLabel="Fechar"
+        hitSlop={spacing.sm}
+        style={({pressed})=>({position:'absolute',top:spacing.md,right:spacing.md,width:36,height:36,borderRadius:18,backgroundColor:'rgba(0,0,0,0.45)',alignItems:'center',justifyContent:'center',opacity:pressed?0.7:1})}
+       >
+        <Ionicons name="close" size={20} color="#FFFFFF"/>
+       </Pressable>
+
+       <View style={{flexDirection:'row',alignItems:'center',gap:spacing.md,paddingHorizontal:spacing.lg,paddingTop:spacing.md,paddingBottom:spacing.xl,borderTopWidth:hairlineWidth,borderTopColor:t.colors.line as string}}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:spacing.md,borderWidth:hairlineWidth,borderColor:t.colors.line as string,borderRadius:radius.pill,paddingHorizontal:spacing.sm}}>
+         <Pressable
+          onPress={()=>setSheetQty(q=>Math.max(1,q-1))}
+          disabled={sheetQty===1}
+          accessibilityRole="button"
+          accessibilityLabel="Tirar um"
+          style={({pressed})=>({width:touchTarget,height:touchTarget,alignItems:'center',justifyContent:'center',opacity:sheetQty===1?0.3:pressed?0.6:1})}
+         >
+          <Ionicons name="remove" size={20} color={t.colors.ink as string}/>
+         </Pressable>
+
+         <Text role="item" accessibilityLabel={`${sheetQty} ${sheetQty===1?'unidade':'unidades'}`}>{sheetQty}</Text>
+
+         <Pressable
+          onPress={()=>setSheetQty(q=>Math.min(20,q+1))}
+          accessibilityRole="button"
+          accessibilityLabel="Pôr mais um"
+          style={({pressed})=>({width:touchTarget,height:touchTarget,alignItems:'center',justifyContent:'center',opacity:pressed?0.6:1})}
+         >
+          <Ionicons name="add" size={20} color={t.colors.ink as string}/>
+         </Pressable>
+        </View>
+
+        <View style={{flex:1}}>
+         <Button
+          title={`Adicionar · ${formatBRL(sheetItem.price*sheetQty)}`}
+          wide
+          accessibilityLabel={`Adicionar ${sheetQty} ${sheetItem.name} ao carrinho`}
+          onPress={()=>{
+           for(let n=0;n<sheetQty;n++)add(sheetItem);
+           setSheetItem(null);
+          }}
+         />
+        </View>
        </View>
       </View>
-
-      <SectionHeader title="Cardápio"/>
-
-      <List
-       loading={storeLoading}
-       empty={
-        <EmptyState
-         icon="pricetag-outline"
-         title="Essa loja não tem itens no ar"
-         message="Volte à vitrine e escolha outro vizinho."
-         action={{label:'Ver as lojas',onPress:closeStore}}
-        />
-       }
-      >
-       {storeMenu.map((p,i)=>
-        <ListRow
-         key={p.id}
-         title={p.name}
-         subtitle={p.description??undefined}
-         left={<Avatar uri={p.image||null} size="thumb" shape="rounded"/>}
-         lead="thumb"
-         right={<Price value={p.price}/>}
-         last={i===storeMenu.length-1}
-        >
-         <View style={{marginTop:spacing.sm,alignItems:'flex-start'}}>
-          <Button
-           title="Adicionar"
-           size="sm"
-           accessibilityLabel={`Adicionar ${p.name} ao carrinho`}
-           onPress={()=>add(p)}
-          />
-         </View>
-        </ListRow>
-       )}
-      </List>
-     </ScrollView>
-    }
+     }
+    </Modal>
 
     {screen==='orders'&&
      <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
@@ -255,6 +388,9 @@ export default function App(){
         />
        }
       >
+       {/* O status sobe para a direita da linha e preço e ações dividem um
+           rodapé só. Empilhar pílula e dois botões dentro da coluna do meio
+           era o que fazia o card inchar e os botões quebrarem linha. */}
        {orders.map((o,i)=>
         <ListRow
          key={o.id}
@@ -263,17 +399,16 @@ export default function App(){
          meta={dateTime(o.orderedAt)}
          left={<Avatar uri={o.image||null} size="thumb" shape="rounded"/>}
          lead="thumb"
-         right={<Price value={o.price}/>}
+         right={<StatusPill status={o.status}/>}
          last={i===orders.length-1}
-        >
-         <View style={{gap:spacing.sm,marginTop:spacing.xs,alignItems:'flex-start'}}>
-          <StatusPill status={o.status}/>
+         footer={
+          <View style={{flexDirection:'row',alignItems:'center',gap:spacing.sm}}>
+           <Price value={o.price} size="sm"/>
+           <View style={{flex:1,minWidth:0}}/>
 
-          <View style={{flexDirection:'row',gap:spacing.sm,flexWrap:'wrap'}}>
            {statusOf(o.status)==='FINALIZADO'&&
             <Button
-             title="Avaliar pedido"
-             variant="ghost"
+             title="Avaliar"
              size="sm"
              accessibilityLabel={`Avaliar o pedido ${o.id} de ${o.seller}`}
              onPress={()=>openReview(o)}
@@ -282,6 +417,7 @@ export default function App(){
 
            <Button
             title="Peça de novo"
+            variant="ghost"
             size="sm"
             accessibilityLabel={`Pedir ${o.product} de novo`}
             onPress={()=>{
@@ -290,26 +426,41 @@ export default function App(){
             }}
            />
           </View>
-         </View>
-        </ListRow>
+         }
+        />
        )}
       </List>
      </ScrollView>
     }
 
-    {screen==='cart'&&
-     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-      <Text role="screen" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.lg}}>
-       Carrinho
-      </Text>
+    <Modal
+     visible={cartOpen}
+     animationType="slide"
+     presentationStyle="pageSheet"
+     onRequestClose={()=>setCartOpen(false)}
+    >
+     <SafeAreaView style={{flex:1,backgroundColor:t.colors.surface2}}>
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:spacing.lg,height:56}}>
+       <Text role="store">Seu pedido</Text>
+       <Pressable
+        onPress={()=>setCartOpen(false)}
+        accessibilityRole="button"
+        accessibilityLabel="Fechar o carrinho"
+        hitSlop={spacing.md}
+        style={({pressed})=>({width:touchTarget,height:touchTarget,alignItems:'flex-end',justifyContent:'center',opacity:pressed?0.6:1})}
+       >
+        <Ionicons name="close" size={24} color={t.colors.ink2 as string}/>
+       </Pressable>
+      </View>
 
+     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
       <List
        empty={
         <EmptyState
          icon="cart-outline"
          title="Seu carrinho está vazio"
          message="Escolha algo que um vizinho está fazendo hoje."
-         action={{label:'Ver a vitrine',onPress:()=>setScreen('home')}}
+         action={{label:'Ver a vitrine',onPress:()=>{setCartOpen(false);setScreen('home');}}}
         />
        }
       >
@@ -333,11 +484,12 @@ export default function App(){
          <Price value={cart.reduce((a,p)=>a+p.price,0)} size="total"/>
         </View>
 
-        <Button title="Finalizar pedido" wide onPress={checkout}/>
+        <Button title="Finalizar pedido" wide onPress={()=>{setCartOpen(false);checkout();}}/>
        </View>
       }
      </ScrollView>
-    }
+     </SafeAreaView>
+    </Modal>
 
     {screen==='profile'&&
      <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
@@ -407,8 +559,6 @@ export default function App(){
 
     {screen==='residents'&&
      <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-      <Back title="Moradores" onPress={()=>setScreen('profile')}/>
-
       <View style={{paddingHorizontal:spacing.lg,paddingBottom:spacing.lg}}>
        <Text role="screen">Quem entra no prédio</Text>
       </View>
@@ -513,8 +663,6 @@ export default function App(){
 
     {screen==='sellerProfile'&&
      <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-      <Back title="Perfil do vendedor" onPress={()=>setScreen('profile')}/>
-
       <View style={{alignItems:'center',gap:spacing.xs,paddingHorizontal:spacing.lg}}>
        <Avatar size="hero" icon="storefront"/>
        <Text role="store" style={{marginTop:spacing.sm,textAlign:'center'}}>
@@ -657,18 +805,6 @@ export default function App(){
 
     {screen==='sellerProductForm'&&
      <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-      <Back
-       title={editingProductId!==null?'Editar produto':'Novo produto'}
-       onPress={()=>{
-        setScreen('sellerProfile');
-        setProductTitle('');
-        setProductDescription('');
-        setProductPrice('');
-        setProductImage('');
-        setEditingProductId(null);
-       }}
-      />
-
       <View style={{paddingHorizontal:spacing.lg,gap:spacing.lg}}>
        <Field
         label="Nome do produto"
@@ -713,15 +849,6 @@ export default function App(){
 
     {screen==='sellerDashboard'&&
      <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-      <Back
-       title="Dashboard de vendas"
-       onPress={()=>{
-        setScreen('sellerProfile');
-        loadSellerOrders();
-        loadSellerProducts();
-       }}
-      />
-
       <View style={{paddingHorizontal:spacing.lg,gap:2}}>
        <Text role="store">{`Loja de ${account.nome}`}</Text>
        <Text role="meta">Visão geral • {currentMonthLabel()}</Text>
@@ -798,8 +925,6 @@ export default function App(){
 
     {screen==='review'&&reviewOrder&&
      <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-      <Back title="Avaliar pedido" onPress={()=>setScreen('orders')}/>
-
       <List>
        <ListRow
         title={reviewOrder.seller}
@@ -864,7 +989,9 @@ export default function App(){
 
     {screen==='chat'&&
      <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
-      <Back title="Mensagens" onPress={()=>setScreen('profile')}/>
+      <Text role="screen" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.sm}}>
+       Mensagens
+      </Text>
 
       <Text role="body" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.md}}>
        Converse diretamente com moradores e vendedores do condomínio.
@@ -897,7 +1024,6 @@ export default function App(){
 
     {screen==='conversation'&&selectedChat&&
      <View style={{flex:1}}>
-      <Back title={selectedChat.name} onPress={openChats}/>
 
       <ScrollView contentContainerStyle={{flexGrow:1,justifyContent:'flex-end',paddingHorizontal:spacing.lg,paddingVertical:spacing.md,gap:spacing.sm}}>
        {chatMessages.map((msg)=>{
@@ -952,13 +1078,13 @@ export default function App(){
 
    {screen !== 'conversation' && (
     <TabBar
-     tabs={TABS.map(tab=>tab.key==='cart'?{...tab,badge:cart.length}:tab)}
+     tabs={TABS}
      active={
       screen==='profile'||screen==='sellerProfile'||screen==='sellerDashboard'||screen==='sellerProductForm'||screen==='residents'
        ? 'profile'
        : screen==='store'
        ? 'home'
-       : screen==='home'||screen==='orders'||screen==='cart'
+       : screen==='home'||screen==='orders'||screen==='chat'
        ? screen
        : null
      }
@@ -973,6 +1099,8 @@ export default function App(){
 
 // Navigation bar: it looks like a title and works as a label, so it is body
 // type, not display (DESIGN.md section 3).
+// Antes do login não há shell, nem carrinho, nem abas: o convite e o cadastro
+// carregam a própria volta.
 function Back({title,onPress}:{title:string;onPress:()=>void}){
  const t = useTheme();
 
@@ -987,6 +1115,63 @@ function Back({title,onPress}:{title:string;onPress:()=>void}){
     <Ionicons name="chevron-back" size={24} color={t.brand as string}/>
    </Pressable>
    <Text role="nav">{title}</Text>
+  </View>
+ )
+}
+
+
+// O único header do app. Numa raiz de aba ele diz onde você está; em qualquer
+// tela em que você entrou, a identidade dá lugar à volta. O carrinho fica à
+// direita nos dois casos, porque é alcançável de qualquer lugar.
+function AppBar({
+ back,
+ cartCount,
+ onCart,
+}:{
+ back:{title:string;onPress:()=>void}|null;
+ cartCount:number;
+ onCart:()=>void;
+}){
+ const t = useTheme();
+
+ return (
+  <View style={{height:64,paddingHorizontal:back?spacing.sm:spacing.lg,flexDirection:'row',alignItems:'center',gap:spacing.xs}}>
+   {back
+    ? <>
+       <Pressable
+        onPress={back.onPress}
+        accessibilityRole="button"
+        accessibilityLabel="Voltar"
+        style={({pressed})=>({width:touchTarget,height:touchTarget,alignItems:'center',justifyContent:'center',opacity:pressed?0.6:1})}
+       >
+        <Ionicons name="chevron-back" size={24} color={t.brand as string}/>
+       </Pressable>
+       <Text role="nav" numberOfLines={1} style={{flex:1,minWidth:0}}>{back.title}</Text>
+      </>
+    : <View style={{flex:1,minWidth:0}}>
+       <Text role="store" numberOfLines={1}>Porta a Porta</Text>
+       <Text role="meta" numberOfLines={1}>Compre de quem mora perto</Text>
+      </View>
+   }
+
+   <Pressable
+    onPress={onCart}
+    accessibilityRole="button"
+    accessibilityLabel={cartCount?`Abrir o carrinho, ${cartCount} ${cartCount===1?'item':'itens'}`:'Abrir o carrinho, vazio'}
+    hitSlop={spacing.md}
+    style={({pressed})=>({width:touchTarget,height:touchTarget,alignItems:'flex-end',justifyContent:'center',opacity:pressed?0.6:1})}
+   >
+    <View>
+     <Ionicons name="cart-outline" size={24} color={t.colors.ink as string}/>
+     {cartCount>0&&
+      <View
+       style={{position:'absolute',top:-5,right:-7,minWidth:17,height:17,borderRadius:radius.pill,paddingHorizontal:4,backgroundColor:t.brand,alignItems:'center',justifyContent:'center'}}
+      >
+       <Text role="meta" tone="inkOn" style={{fontSize:10,...weight(700)}}>{cartCount}</Text>
+      </View>
+     }
+    </View>
+   </Pressable>
   </View>
  )
 }
