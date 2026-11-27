@@ -14,7 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
+import { ChatScreen, ConversationScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, SellerDashboardScreen, SellerProductFormScreen, SignupScreen, WaitingScreen } from '..';
 import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
@@ -268,5 +268,61 @@ describe('profile screen renders with an empty AppState', () => {
     );
     rowTitled(sindicoTree, 'Moradores e convites')!.props.onPress();
     expect(sindico.openResidents).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('seller dashboard screen renders with an empty AppState', () => {
+  const conta = account('CONFIRMADO');
+
+  it('SellerDashboardScreen', () => {
+    const app = makeAppState({
+      screen: 'sellerDashboard',
+      account: conta,
+      salesSummary: { totalPedidos: 4, faturamentoTotal: 100 },
+      dailyRevenue: 30,
+      monthlyRevenue: 100,
+      monthlySales: [{ mes: 11, faturamento: 100 }],
+      recentSales: [
+        {
+          pedidoId: 12,
+          produtos: 'Bolo de cenoura',
+          comprador: 'Joana',
+          dataPedido: '2026-11-27T14:05:00.000Z',
+          total: 25,
+          status: 'FINALIZADO',
+          imagem: null,
+        },
+      ],
+    });
+    const tree = render(<SellerDashboardScreen app={app} account={conta} />);
+
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining([
+        'Loja de Morador Teste',
+        'Receita do dia',
+        'Pedidos finalizados',
+        '4',
+        'Ticket médio',
+        'Receita mensal',
+        'Vendas recentes',
+        'Pedido #12',
+        'Bolo de cenoura',
+        'Finalizado',
+        'Ver relatório completo',
+        'Filtrar por data',
+      ]),
+    );
+
+    // The two report buttons are placeholders: present, disabled, doing nothing.
+    const buttons = tree.root.findAllByType(Button);
+    expect(buttons.map((b) => [b.props.title, b.props.disabled])).toEqual([
+      ['Ver relatório completo', true],
+      ['Filtrar por data', true],
+    ]);
+
+    const empty = render(<SellerDashboardScreen app={makeAppState({ screen: 'sellerDashboard', account: conta })} account={conta} />);
+    expect(texts(empty)).toEqual(
+      expect.arrayContaining(['Nenhuma venda encontrada', 'As vendas finalizadas da loja aparecem aqui.']),
+    );
   });
 });
