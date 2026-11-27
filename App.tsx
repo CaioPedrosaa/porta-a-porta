@@ -760,67 +760,51 @@ async function handleSendMessage() {
      </ScrollView>
     }
 
-    {screen === 'profile' && (
-    
-  <ScrollView contentContainerStyle={s.profile}>
-      <Ionicons name="person-circle-outline" size={90} color="#d33"/>
-      <Text style={s.title}>Meu perfil</Text>
-      <Text style={s.profileText}>Caio Matos</Text>
-      <Text style={s.profileText}>Bloco A • Apartamento 101</Text>
-      <Text style={s.profileText}>caio@email.com</Text>
+    {screen==='profile'&&
+     <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
+      <View style={{alignItems:'center',gap:spacing.xs,paddingHorizontal:spacing.lg,paddingBottom:spacing.lg}}>
+       <Avatar size="hero" icon="person"/>
+       <Text role="screen" style={{marginTop:spacing.sm}}>Meu perfil</Text>
+       <Text role="item">Caio Matos</Text>
+       <Text role="body">Bloco A • Apartamento 101</Text>
+       <Text role="meta">caio@email.com</Text>
+      </View>
 
-     <View style={s.profileMenu}>
- <Pressable
-  style={s.menuCard}
-  onPress={() => {
-  setScreen('sellerProfile');
-  loadSellerProducts();
-  loadSellerOrders();
-}}
->
-  <Ionicons name="storefront-outline" size={24} color="#d33" />
-  <View style={{ flex: 1 }}>
-    <Text style={s.menuTitle}>Perfil de vendedor</Text>
-    <Text style={s.menuSub}>
-      Gerencie sua loja, produtos e informações
-    </Text>
-  </View>
-  <Ionicons name="chevron-forward" size={22} color="#777" />
-</Pressable>
+      <List>
+       <ListRow
+        title="Perfil de vendedor"
+        subtitle="Gerencie sua loja, produtos e informações"
+        left={<Avatar icon="storefront-outline"/>}
+        chevron
+        onPress={()=>{
+         setScreen('sellerProfile');
+         loadSellerProducts();
+         loadSellerOrders();
+        }}
+       />
 
-  <Pressable
-  style={s.menuCard}
-  onPress={() => {
-    setScreen('sellerDashboard');
-    loadSellerSummary();
-  }}
->
-  <Ionicons name="bar-chart-outline" size={24} color="#d33" />
-  <View style={{ flex: 1 }}>
-    <Text style={s.menuTitle}>Dashboard de vendas</Text>
-    <Text style={s.menuSub}>
-      Acompanhe pedidos, receita e ticket médio
-    </Text>
-  </View>
-  <Ionicons name="chevron-forward" size={22} color="#777" />
-</Pressable>
+       <ListRow
+        title="Dashboard de vendas"
+        subtitle="Acompanhe pedidos, receita e ticket médio"
+        left={<Avatar icon="bar-chart-outline"/>}
+        chevron
+        onPress={()=>{
+         setScreen('sellerDashboard');
+         loadSellerSummary();
+        }}
+       />
 
-  <Pressable
-  style={s.menuCard}
-  onPress={openChats}
->
-  <Ionicons name="chatbubbles-outline" size={24} color="#d33" />
-  <View style={{ flex: 1 }}>
-    <Text style={s.menuTitle}>Mensagens</Text>
-    <Text style={s.menuSub}>
-      Converse com compradores e vendedores
-    </Text>
-  </View>
-  <Ionicons name="chevron-forward" size={22} color="#777" />
-</Pressable>
-</View>
-      </ScrollView>
-)}
+       <ListRow
+        title="Mensagens"
+        subtitle="Converse com compradores e vendedores"
+        left={<Avatar icon="chatbubbles-outline"/>}
+        chevron
+        last
+        onPress={openChats}
+       />
+      </List>
+     </ScrollView>
+    }
 
     {screen==='sellerProfile'&&
      <ScrollView contentContainerStyle={s.content}>
@@ -1497,12 +1481,6 @@ deactivateButtonText: {
  cartImg:{width:65,height:65,borderRadius:10,marginRight:12},
  total:{fontSize:21,fontWeight:'900',textAlign:'right',marginTop:12,marginBottom:15},
  checkout:{backgroundColor:'#e74747',borderRadius:10,paddingVertical:14,alignItems:'center'},
- profile:{padding:24,paddingBottom:110,alignItems:'center'},
- profileText:{fontSize:16,color:'#555',marginTop:10},
- profileMenu:{width:'100%',marginTop:28},
- menuCard:{backgroundColor:'#fff',borderRadius:14,padding:15,marginBottom:12,flexDirection:'row',alignItems:'center',gap:12,elevation:2},
- menuTitle:{fontSize:16,fontWeight:'800',color:'#333'},
- menuSub:{fontSize:12,color:'#777',marginTop:4},
  sellerProfileHero:{backgroundColor:'#fff',borderRadius:18,padding:22,alignItems:'center',elevation:2,marginBottom:22},
  logoCircle:{width:82,height:82,borderRadius:41,backgroundColor:'#d94a4a',alignItems:'center',justifyContent:'center',marginBottom:10},
  sellerBig:{fontSize:22,fontWeight:'900',color:'#333',textAlign:'center'},
