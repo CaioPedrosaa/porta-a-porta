@@ -66,7 +66,9 @@ export type Tone =
   | 'goSoft'
   | 'stop'
   | 'stopSoft'
-  | 'gold';
+  | 'gold'
+  | 'mediaScrim'
+  | 'inkOnMedia';
 
 export function toneColor(theme: Theme, name: Tone): ColorValue {
   return name in theme.colors

@@ -327,9 +327,9 @@ export default function App(){
         accessibilityRole="button"
         accessibilityLabel="Fechar"
         hitSlop={spacing.sm}
-        style={({pressed})=>({position:'absolute',top:spacing.md,right:spacing.md,width:36,height:36,borderRadius:18,backgroundColor:'rgba(0,0,0,0.45)',alignItems:'center',justifyContent:'center',opacity:pressed?0.7:1})}
+        style={({pressed})=>({position:'absolute',top:spacing.md,right:spacing.md,width:36,height:36,borderRadius:18,backgroundColor:t.mediaScrim,alignItems:'center',justifyContent:'center',opacity:pressed?0.7:1})}
        >
-        <Ionicons name="close" size={20} color="#FFFFFF"/>
+        <Ionicons name="close" size={20} color={t.inkOnMedia}/>
        </Pressable>
 
        <View style={{flexDirection:'row',alignItems:'center',gap:spacing.md,paddingHorizontal:spacing.lg,paddingTop:spacing.md,paddingBottom:spacing.xl,borderTopWidth:hairlineWidth,borderTopColor:t.colors.line as string}}>

@@ -4,6 +4,11 @@
 //
 // Changing the brand must not move "Aberta", "Em preparo" or "Cancelado", so
 // status tokens live beside it and never derive from it.
+//
+// mediaScrim and inkOnMedia are the same value in both schemes on purpose: they
+// sit on top of a photograph, which has no scheme. The contrast ruler cannot
+// measure them -- the background is whatever the seller photographed -- so the
+// scrim is what guarantees the glyph, not the token pair.
 export const brand = {
   light: {
     brand: '#1F6E68',
@@ -18,6 +23,8 @@ export const brand = {
     stop: '#B6322B',
     stopSoft: '#FFEDEA',
     gold: '#AC8211',
+    mediaScrim: 'rgba(0,0,0,0.45)',
+    inkOnMedia: '#FFFFFF',
   },
   dark: {
     brand: '#7FD2C6',
@@ -32,6 +39,8 @@ export const brand = {
     stop: '#FB8274',
     stopSoft: '#42221E',
     gold: '#E7B643',
+    mediaScrim: 'rgba(0,0,0,0.45)',
+    inkOnMedia: '#FFFFFF',
   },
 } as const;
 

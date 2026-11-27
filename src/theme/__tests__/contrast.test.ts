@@ -35,14 +35,24 @@ describe('Regua de contraste (DESIGN.md secao 9.1)', () => {
     }
   });
 
-  it('5. Todo token de cor e hex de 6 digitos', () => {
-    const hexes = [
-      ...Object.values(palette.light),
-      ...Object.values(palette.dark),
-      ...Object.values(brand.light),
-      ...Object.values(brand.dark),
+  // mediaScrim is the one exception, and it is named here so a second one
+  // cannot slip in: it is a translucent black laid over a photograph, which no
+  // ratio can be measured against. Everything the ruler reads must stay
+  // 6-digit hex, because that is what contrast() parses.
+  it('5. Todo token de cor e hex de 6 digitos, menos o scrim', () => {
+    const entries = [
+      ...Object.entries(palette.light),
+      ...Object.entries(palette.dark),
+      ...Object.entries(brand.light),
+      ...Object.entries(brand.dark),
     ];
 
-    for (const hex of hexes) expect(hex).toMatch(/^#[0-9A-F]{6}$/);
+    for (const [name, value] of entries) {
+      if (name === 'mediaScrim') {
+        expect(value).toMatch(/^rgba\(0,0,0,0?\.\d+\)$/);
+        continue;
+      }
+      expect(value).toMatch(/^#[0-9A-F]{6}$/);
+    }
   });
 });
