@@ -115,6 +115,19 @@ export async function seedDatabase(): Promise<void> {
       morador.foto ?? null,
       morador.email
     );
+
+    // O INSERT acima não roda para quem já está no banco, então num aparelho
+    // que abriu o app antes desta versão a coluna nova ficaria NULL para
+    // sempre e a loja nunca ganharia foto. Só preenche o que está vazio: foto
+    // que o morador tenha escolhido não se sobrescreve.
+    if (morador.foto) {
+      await database.runAsync(
+        `UPDATE usuario SET foto_url = ?
+          WHERE email = ? AND foto_url IS NULL`,
+        morador.foto,
+        morador.email
+      );
+    }
   }
 
 
@@ -317,6 +330,20 @@ export async function seedDatabase(): Promise<void> {
       produto.titulo,
       produto.descricao,
       produto.preco,
+      produto.foto,
+      vendedorId,
+      produto.titulo
+    );
+
+    // Mesmo motivo do morador, com um caso a mais: quatro destes produtos já
+    // existiam apontando para images.unsplash.com, então além do NULL também
+    // se troca o hotlink antigo pela chave local. O casamento é por vendedor
+    // e título, que é o par que identifica uma linha do próprio seed -- um
+    // produto criado por um morador não entra aqui.
+    await database.runAsync(
+      `UPDATE produto SET foto_url = ?
+        WHERE vendedor_id = ? AND titulo = ?
+          AND (foto_url IS NULL OR foto_url LIKE 'http%')`,
       produto.foto,
       vendedorId,
       produto.titulo

@@ -110,8 +110,23 @@ test('3. Deve verificar os dados antes de evitar duplicações', async () => {
     (call) => call[0] as string
   );
 
+  // Todo INSERT do seed é guardado: rodar duas vezes não pode duplicar nada.
+  const inserts = comandos.filter((sql) => sql.includes('INSERT INTO'));
+
+  expect(inserts.length).toBeGreaterThan(0);
+  expect(inserts.every((sql) => sql.includes('WHERE NOT EXISTS'))).toBe(true);
+
+  // Os UPDATE existem porque o INSERT é pulado em quem já tem o banco, e aí a
+  // foto nova nunca chegaria. Eles também têm que ser guardados -- por isso a
+  // condição que impede de sobrescrever foto que não seja nula ou hotlink
+  // antigo -- senão o seed passaria por cima de escolha do morador.
+  const updates = comandos.filter((sql) => sql.includes('UPDATE '));
+
+  expect(updates.length).toBeGreaterThan(0);
   expect(
-    comandos.every((sql) => sql.includes('WHERE NOT EXISTS'))
+    updates.every(
+      (sql) => sql.includes('foto_url IS NULL') || sql.includes("LIKE 'http%'")
+    )
   ).toBe(true);
 });
 
