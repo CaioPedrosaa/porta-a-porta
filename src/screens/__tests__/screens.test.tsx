@@ -226,6 +226,9 @@ describe('profile screen renders with an empty AppState', () => {
   const rowTitled = (tree: ReturnType<typeof create>, title: string) =>
     tree.root.findAllByType(ListRow).find((row) => row.props.title === title);
 
+  const buttonTitled = (tree: ReturnType<typeof create>, title: string) =>
+    tree.root.findAllByType(Button).find((button) => button.props.title === title);
+
   it('ProfileScreen', () => {
     const conta = account('CONFIRMADO');
     const app = makeAppState({ account: conta });
@@ -267,7 +270,18 @@ describe('profile screen renders with an empty AppState', () => {
     expect(onSellerDashboard).toHaveBeenCalledTimes(1);
     expect(app.loadSellerSummary).toHaveBeenCalledTimes(1);
 
-    rowTitled(tree, 'Sair da conta')!.props.onPress();
+    // Sair saiu da lista e virou o botão destrutivo do pé da tela: vermelho
+    // (`danger`) e centralizado. Como linha ele ficava igual a "Perfil de
+    // vendedor", que só navega.
+    expect(rowTitled(tree, 'Sair da conta')).toBeUndefined();
+
+    const sair = buttonTitled(tree, 'Sair da conta');
+
+    expect(sair).toBeDefined();
+    expect(sair!.props.variant).toBe('danger');
+    expect(sair!.props.wide).toBeFalsy();
+
+    sair!.props.onPress();
     expect(app.confirmSignOut).toHaveBeenCalledTimes(1);
 
     const sindico = makeAppState({ account: conta, isSindico: true });
