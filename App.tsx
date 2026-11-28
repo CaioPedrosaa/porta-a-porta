@@ -70,6 +70,9 @@ export default function App(){
   add, checkout, advance, handleSendMessage,
  } = app;
  const t = useTheme();
+
+ // A capa e o logo da loja aberta mostram a mesma foto: resolve uma vez.
+ const storePhoto = resolveImage(selectedStore?.photo);
  const [cartOpen,setCartOpen] = React.useState(false);
  const [sheetItem,setSheetItem] = React.useState<Product|null>(null);
  const [sheetQty,setSheetQty] = React.useState(1);
@@ -199,7 +202,7 @@ export default function App(){
           key={loja.id}
           title={loja.name}
           subtitle={`${loja.items===1?'1 item':`${loja.items} itens`} • ${loja.unit}`}
-          left={<Avatar icon="storefront"/>}
+          left={<Avatar source={resolveImage(loja.photo)} icon="storefront"/>}
           lead="avatar"
           chevron
           accessibilityLabel={`Abrir a ${loja.name}, ${loja.items===1?'1 item':`${loja.items} itens`}`}
@@ -217,16 +220,19 @@ export default function App(){
     {screen==='store'&&selectedStore&&
      <View style={{flex:1}}>
       <ScrollView contentContainerStyle={{paddingBottom:cart.length?96:spacing.xxl}}>
-       {/* A capa é o que faz a loja parecer uma loja e não mais uma lista. Sem
-           foto de fachada no banco, ela é o tom da marca com o ícone da
-           categoria -- o mesmo placeholder tingido do DESIGN.md seção 6. */}
-       <View style={{height:116,backgroundColor:t.brandSoft,alignItems:'center',justifyContent:'center'}}>
-        <Ionicons name="storefront" size={40} color={t.brand as string}/>
-       </View>
+       {/* A capa é o que faz a loja parecer uma loja e não mais uma lista.
+           Com foto, ela é a foto; sem foto, o mesmo placeholder tingido do
+           DESIGN.md seção 6. */}
+       {storePhoto
+        ? <Image source={storePhoto} style={{width:'100%',height:116}} resizeMode="cover"/>
+        : <View style={{height:116,backgroundColor:t.brandSoft,alignItems:'center',justifyContent:'center'}}>
+           <Ionicons name="storefront" size={40} color={t.brand as string}/>
+          </View>
+       }
 
        <View style={{paddingHorizontal:spacing.lg,paddingTop:spacing.md,gap:spacing.md}}>
         <View style={{flexDirection:'row',gap:spacing.md,alignItems:'flex-start'}}>
-         <Avatar size="logo" shape="rounded" icon="storefront"/>
+         <Avatar source={storePhoto} size="logo" shape="rounded" icon="storefront"/>
 
          <View style={{flex:1,minWidth:0,gap:spacing.xs}}>
           <Text role="store">{selectedStore.name}</Text>
