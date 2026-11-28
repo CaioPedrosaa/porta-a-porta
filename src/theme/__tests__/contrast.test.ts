@@ -1,4 +1,5 @@
 import { brand } from '../brand';
+import { chromeFor } from '../colors';
 import { AA_BODY, check, contrast, contrastPairs, schemes, tokenHex } from '../contrast';
 import { palette } from '../palette';
 
@@ -19,7 +20,19 @@ describe('Regua de contraste (DESIGN.md secao 9.1)', () => {
     expect(failures).toEqual([]);
   });
 
-  it('3. A marca aprovada esta em uso e o vermelho antigo saiu', () => {
+  // O furo que esta regua nao via: ela mede o hex da paleta, e ate 28/11 o
+  // texto secundario chegava a tela por `secondaryLabel` e `tertiaryLabel`,
+  // que sao translucidos (60% e 30%). Medido no simulador em claro, o rotulo
+  // de secao dava 1,72:1 contra o branco enquanto a regua lia 5,0:1 e passava.
+  // Entao a regra e: o que a regua mede tem que ser o que o tema entrega.
+  it.each(schemes)('3. No tema %s o texto secundario entrega o hex medido', (scheme) => {
+    const entregue = chromeFor(scheme);
+
+    expect(entregue.ink2).toBe(palette[scheme].ink2);
+    expect(entregue.ink3).toBe(palette[scheme].ink3);
+  });
+
+  it('4. A marca aprovada esta em uso e o vermelho antigo saiu', () => {
     expect(brand.light.brand).toBe('#1F6E68');
     expect(brand.dark.brand).toBe('#7FD2C6');
 
@@ -28,7 +41,7 @@ describe('Regua de contraste (DESIGN.md secao 9.1)', () => {
     expect(every).not.toContain('#d94a4a');
   });
 
-  it('4. A hora no balao enviado passa AA nos dois temas', () => {
+  it('5. A hora no balao enviado passa AA nos dois temas', () => {
     for (const scheme of schemes) {
       const ratio = contrast(tokenHex(scheme, 'inkOn'), tokenHex(scheme, 'brand'));
       expect(ratio).toBeGreaterThanOrEqual(AA_BODY);
@@ -39,7 +52,7 @@ describe('Regua de contraste (DESIGN.md secao 9.1)', () => {
   // cannot slip in: it is a translucent black laid over a photograph, which no
   // ratio can be measured against. Everything the ruler reads must stay
   // 6-digit hex, because that is what contrast() parses.
-  it('5. Todo token de cor e hex de 6 digitos, menos o scrim', () => {
+  it('6. Todo token de cor e hex de 6 digitos, menos o scrim', () => {
     const entries = [
       ...Object.entries(palette.light),
       ...Object.entries(palette.dark),

@@ -1,7 +1,7 @@
 import { useColorScheme, type ColorValue } from 'react-native';
 
 import { brand } from './brand';
-import { colors } from './colors';
+import { chromeFor } from './colors';
 import {
   hairline,
   indent,
@@ -28,7 +28,7 @@ export function useTheme() {
   const scheme: Scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
 
   return {
-    colors,
+    colors: chromeFor(scheme),
     ...brand[scheme],
     spacing,
     type,
