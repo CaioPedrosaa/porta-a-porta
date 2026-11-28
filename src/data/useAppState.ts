@@ -96,9 +96,8 @@ export function useAppState() {
 
   // Which screen is on top is not state here any more: the navigator owns it,
   // and a copy kept beside it would go stale the moment somebody swiped back.
-  // The verb stays the same -- the handlers below and the screens still say
-  // `setScreen('store')` -- and what answers is the navigation container.
-  const setScreen = navigateToScreen;
+  // The handlers below call `navigateToScreen` by its own name, so nothing
+  // here looks like a state setter that it is not.
 
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<Product[]>([]);
@@ -234,7 +233,7 @@ export function useAppState() {
     setSelectedStore(store);
     setStoreMenu([]);
     setStoreLoading(true);
-    setScreen('store', { lojaId: store.id });
+    navigateToScreen('store', { lojaId: store.id });
 
     try {
       const itens = await getProductsBySeller(current(), store.id, {
@@ -244,14 +243,14 @@ export function useAppState() {
       setStoreMenu(itens.map((item) => asProduct(item, store.name, store.id)));
     } catch (error) {
       report('Erro', error, 'Não foi possível abrir a loja.');
-      setScreen('home');
+      navigateToScreen('home');
     } finally {
       setStoreLoading(false);
     }
   }
 
   function closeStore() {
-    setScreen('home');
+    navigateToScreen('home');
   }
 
   async function loadOrders(session: Session = current()) {
@@ -369,7 +368,7 @@ export function useAppState() {
     setInviteBlock('');
     setInviteApartment('');
     setInviteError(null);
-    setScreen('invite');
+    navigateToScreen('invite');
   }
 
   // The code is checked before the form opens, so a wrong code is answered on
@@ -393,7 +392,7 @@ export function useAppState() {
       setSignupEmail('');
       setSignupPassword('');
       setSignupError(null);
-      setScreen('signup');
+      navigateToScreen('signup');
     } catch (error) {
       setInviteError(
         error instanceof Error ? error.message : 'Não foi possível validar o código.'
@@ -513,7 +512,7 @@ export function useAppState() {
   }
 
   function openResidents() {
-    setScreen('residents');
+    navigateToScreen('residents');
     void loadResidents();
   }
 
@@ -614,7 +613,7 @@ export function useAppState() {
       setProductImage('');
       setEditingProductId(null);
 
-      setScreen('sellerProfile');
+      navigateToScreen('sellerProfile');
 
       Alert.alert('Sucesso', 'Produto salvo com sucesso.');
     } catch (error) {
@@ -761,7 +760,7 @@ export function useAppState() {
       await loadChats(session);
 
       setCart([]);
-      setScreen('orders');
+      navigateToScreen('orders');
 
       Alert.alert('Pedido realizado', `Pedido #${pedidoId} salvo no banco.`);
     } catch (error) {
@@ -773,7 +772,7 @@ export function useAppState() {
     setReviewOrder(order);
     setReviewScore(0);
     setReviewComment('');
-    setScreen('review', { pedidoId: order.id });
+    navigateToScreen('review', { pedidoId: order.id });
   }
 
   async function submitReview() {
@@ -797,7 +796,7 @@ export function useAppState() {
       await loadShowcase(session);
 
       setReviewOrder(null);
-      setScreen('orders');
+      navigateToScreen('orders');
 
       Alert.alert('Avaliação enviada', 'Obrigado por avaliar este pedido.');
     } catch (error) {
@@ -812,7 +811,7 @@ export function useAppState() {
   // ── Conversas ─────────────────────────────────────────────────────────────
 
   function openChats() {
-    setScreen('chat');
+    navigateToScreen('chat');
     void loadChats();
   }
 
@@ -838,7 +837,7 @@ export function useAppState() {
 
       setChatMessages(mensagens);
       setSelectedChat(chat);
-      setScreen('conversation', { pedidoId: chat.pedidoId });
+      navigateToScreen('conversation', { pedidoId: chat.pedidoId });
     } catch (error) {
       report('Erro', error, 'Não foi possível carregar as mensagens.');
     }
@@ -867,7 +866,7 @@ export function useAppState() {
 
   return {
     booting, account, isSindico, currentUserId,
-    setScreen, search, setSearch, cart, orders, sellerOrders,
+    search, setSearch, cart, orders, sellerOrders,
     message, setMessage, products, activeSellerProducts,
     stores, filteredStores, selectedStore, storeMenu, storeLoading,
     openStore, closeStore,

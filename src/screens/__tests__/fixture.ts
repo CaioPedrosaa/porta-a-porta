@@ -12,7 +12,6 @@ export function makeAppState(overrides: Partial<AppState> = {}): AppState {
     isSindico: false,
     currentUserId: null,
 
-    setScreen: jest.fn(),
     search: '',
     setSearch: jest.fn(),
     cart: [],

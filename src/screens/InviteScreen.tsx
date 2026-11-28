@@ -22,10 +22,12 @@ const PERKS: {icon:React.ComponentProps<typeof Ionicons>['name'];title:string;te
   text:'A reputação é social, não a nota de um estranho.'},
 ];
 
-export function InviteScreen({app}:{app:AppState}){
+// Leaving is the stack's own back: the chevron, the iOS swipe and the Android
+// button then all take the same way out.
+export function InviteScreen({app, onBack}:{app:AppState; onBack:()=>void}){
  return (
   <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}} keyboardShouldPersistTaps="handled">
-   <Back title="Entrar no condomínio" onPress={()=>app.setScreen('login')}/>
+   <Back title="Entrar no condomínio" onPress={onBack}/>
 
    <View style={{paddingHorizontal:spacing.lg,gap:spacing.sm,paddingBottom:spacing.lg}}>
     <Text role="screen">Qual é o seu condomínio?</Text>

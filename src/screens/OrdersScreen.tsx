@@ -6,8 +6,8 @@ import type { AppState } from '../data/useAppState';
 import { dateTime } from '../lib/format';
 import { spacing } from '../theme';
 
-export function OrdersScreen({app}:{app:AppState}){
- const {orders, products, setScreen, openReview, add} = app;
+export function OrdersScreen({app, onShowcase}:{app:AppState; onShowcase:()=>void}){
+ const {orders, products, openReview, add} = app;
 
  return (
   <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
@@ -21,7 +21,7 @@ export function OrdersScreen({app}:{app:AppState}){
       icon="receipt-outline"
       title="Nenhum pedido ainda"
       message="O que você pedir dos vizinhos aparece aqui."
-      action={{label:'Ver a vitrine',onPress:()=>setScreen('home')}}
+      action={{label:'Ver a vitrine',onPress:onShowcase}}
      />
     }
    >

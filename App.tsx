@@ -25,7 +25,7 @@ import {
 } from './src/components';
 import { radius, spacing, touchTarget, useTheme } from './src/theme';
 import { useAppState } from './src/data/useAppState';
-import { RootNavigator } from './src/navigation';
+import { RootNavigator, navigateToScreen } from './src/navigation';
 import type { Product } from './src/data/types';
 
 // Só a view, e cada vez menos: quem decide para onde se vai é o navegador em
@@ -34,7 +34,7 @@ import type { Product } from './src/data/types';
 // você entra, confere e sai sem sair de onde estava (DESIGN.md seção 12.7).
 export default function App(){
  const app = useAppState();
- const { booting, cart, setScreen, add, checkout } = app;
+ const { booting, cart, add, checkout } = app;
  const t = useTheme();
  const [cartOpen,setCartOpen] = React.useState(false);
  const [sheetItem,setSheetItem] = React.useState<Product|null>(null);
@@ -176,7 +176,7 @@ export default function App(){
          icon="cart-outline"
          title="Seu carrinho está vazio"
          message="Escolha algo que um vizinho está fazendo hoje."
-         action={{label:'Ver a vitrine',onPress:()=>{setCartOpen(false);setScreen('home');}}}
+         action={{label:'Ver a vitrine',onPress:()=>{setCartOpen(false);navigateToScreen('home');}}}
         />
        }
       >

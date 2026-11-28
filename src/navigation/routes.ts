@@ -11,8 +11,8 @@ export type TabKey = 'home' | 'orders' | 'chat' | 'profile';
 
 // The navigation decision still lives with the data: `useAppState` loads a
 // store and opens it in the same function, and splitting that apart is a
-// separate job from putting the navigator in. So the hook keeps saying
-// `setScreen('store')` and this ref is who answers -- the screens stay free of
+// separate job from putting the navigator in. So the hook calls
+// `navigateToScreen` and this ref is who answers -- the screens stay free of
 // `useNavigation`, which is what lets their tests run without a provider.
 // `ParamListBase` and not a param list of our own: this one ref serves the two
 // trees that never exist at the same time, the authentication stack and the
@@ -48,7 +48,8 @@ const TARGETS = {
 } satisfies Partial<Record<Screen, Target>>;
 
 // Toda chave que alguém pode pedir, e só elas: `cart` e `pending` não estão em
-// `TARGETS`, então `setScreen('cart')` não compila em vez de não fazer nada.
+// `TARGETS`, então `navigateToScreen('cart')` não compila em vez de não fazer
+// nada.
 export type RoutableScreen = keyof typeof TARGETS;
 
 // Which identity each route needs to be asked for. The param carries who the

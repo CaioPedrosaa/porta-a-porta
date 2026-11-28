@@ -5,10 +5,10 @@ import { Back, Button, Field, Text } from '../components';
 import type { AppState } from '../data/useAppState';
 import { spacing } from '../theme';
 
-export function SignupScreen({app}:{app:AppState}){
+export function SignupScreen({app, onBack}:{app:AppState; onBack:()=>void}){
  return (
   <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}} keyboardShouldPersistTaps="handled">
-   <Back title="Criar conta" onPress={()=>app.setScreen('invite')}/>
+   <Back title="Criar conta" onPress={onBack}/>
 
    <View style={{paddingHorizontal:spacing.lg,gap:spacing.sm,paddingBottom:spacing.lg}}>
     <Text role="screen">Seus dados</Text>

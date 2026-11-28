@@ -60,13 +60,13 @@ describe('pre-session screens render with an empty AppState', () => {
   });
 
   it('InviteScreen', () => {
-    const tree = render(<InviteScreen app={makeAppState()} />);
+    const tree = render(<InviteScreen app={makeAppState()} onBack={jest.fn()} />);
 
     expect(tree.toJSON()).not.toBeNull();
   });
 
   it('SignupScreen', () => {
-    const tree = render(<SignupScreen app={makeAppState()} />);
+    const tree = render(<SignupScreen app={makeAppState()} onBack={jest.fn()} />);
 
     expect(tree.toJSON()).not.toBeNull();
   });
@@ -194,7 +194,7 @@ describe('orders screen renders with an empty AppState', () => {
     const finished = order(12, 'Pedido Finalizado');
     const pending = order(13, 'PENDENTE');
     const app = makeAppState({ orders: [finished, pending], products: [bolo] });
-    const tree = render(<OrdersScreen app={app} />);
+    const tree = render(<OrdersScreen app={app} onShowcase={jest.fn()} />);
 
     expect(texts(tree)).toEqual(
       expect.arrayContaining(['Meus pedidos', 'Bolo de cenoura + Café', 'Marta Souza', 'Finalizado', 'Pendente']),
@@ -212,12 +212,13 @@ describe('orders screen renders with an empty AppState', () => {
     expect(app.add).toHaveBeenCalledWith(bolo);
 
     const empty = makeAppState();
-    const emptyTree = render(<OrdersScreen app={empty} />);
+    const onShowcase = jest.fn();
+    const emptyTree = render(<OrdersScreen app={empty} onShowcase={onShowcase} />);
     expect(texts(emptyTree)).toEqual(
       expect.arrayContaining(['Nenhum pedido ainda', 'O que você pedir dos vizinhos aparece aqui.']),
     );
     emptyTree.root.findByType(Button).props.onPress();
-    expect(empty.setScreen).toHaveBeenCalledWith('home');
+    expect(onShowcase).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -228,7 +229,16 @@ describe('profile screen renders with an empty AppState', () => {
   it('ProfileScreen', () => {
     const conta = account('CONFIRMADO');
     const app = makeAppState({ account: conta });
-    const tree = render(<ProfileScreen app={app} account={conta} />);
+    const onSellerProfile = jest.fn();
+    const onSellerDashboard = jest.fn();
+    const tree = render(
+      <ProfileScreen
+        app={app}
+        account={conta}
+        onSellerProfile={onSellerProfile}
+        onSellerDashboard={onSellerDashboard}
+      />,
+    );
 
     expect(texts(tree)).toEqual(
       expect.arrayContaining([
@@ -249,19 +259,26 @@ describe('profile screen renders with an empty AppState', () => {
     expect(rowTitled(tree, 'Moradores e convites')).toBeUndefined();
 
     rowTitled(tree, 'Perfil de vendedor')!.props.onPress();
-    expect(app.setScreen).toHaveBeenCalledWith('sellerProfile');
+    expect(onSellerProfile).toHaveBeenCalledTimes(1);
     expect(app.loadSellerProducts).toHaveBeenCalledTimes(1);
     expect(app.loadSellerOrders).toHaveBeenCalledTimes(1);
 
     rowTitled(tree, 'Dashboard de vendas')!.props.onPress();
-    expect(app.setScreen).toHaveBeenCalledWith('sellerDashboard');
+    expect(onSellerDashboard).toHaveBeenCalledTimes(1);
     expect(app.loadSellerSummary).toHaveBeenCalledTimes(1);
 
     rowTitled(tree, 'Sair da conta')!.props.onPress();
     expect(app.confirmSignOut).toHaveBeenCalledTimes(1);
 
     const sindico = makeAppState({ account: conta, isSindico: true });
-    const sindicoTree = render(<ProfileScreen app={sindico} account={conta} />);
+    const sindicoTree = render(
+      <ProfileScreen
+        app={sindico}
+        account={conta}
+        onSellerProfile={jest.fn()}
+        onSellerDashboard={jest.fn()}
+      />,
+    );
     expect(texts(sindicoTree)).toEqual(
       expect.arrayContaining(['Moradores e convites', 'Confirme quem mora no prédio e distribua o código', 'síndico']),
     );
@@ -441,7 +458,9 @@ describe('seller profile screen renders with an empty AppState', () => {
 
   it('SellerProfileScreen', () => {
     const app = makeAppState({ account: vendedor });
-    const empty = render(<SellerProfileScreen app={app} account={vendedor} />);
+    const empty = render(
+      <SellerProfileScreen app={app} account={vendedor} onProductForm={jest.fn()} />,
+    );
 
     // No rating, no orders, no products: the absent states speak, never a zero.
     expect(texts(empty)).toEqual(
@@ -485,7 +504,10 @@ describe('seller profile screen renders with an empty AppState', () => {
       sellerOrders: [pedido],
       activeSellerProducts: [bolo],
     });
-    const tree = render(<SellerProfileScreen app={full} account={vendedor} />);
+    const onProductForm = jest.fn();
+    const tree = render(
+      <SellerProfileScreen app={full} account={vendedor} onProductForm={onProductForm} />,
+    );
     const lines = texts(tree);
 
     expect(lines).toEqual(
@@ -514,9 +536,10 @@ describe('seller profile screen renders with an empty AppState', () => {
     expect(full.setProductTitle).toHaveBeenCalledWith('Bolo de cenoura');
     expect(full.setProductPrice).toHaveBeenCalledWith('25');
     expect(full.setEditingProductId).toHaveBeenCalledWith(7);
-    expect(full.setScreen).toHaveBeenCalledWith('sellerProductForm');
+    expect(onProductForm).toHaveBeenCalledTimes(1);
+    // The dashboard is reached from the profile alone. This screen is not
+    // given a way there, so there is no callback left to assert against.
     expect(texts(tree).some((line) => line.includes('Abrir dashboard de vendas'))).toBe(false);
-    expect(full.setScreen).not.toHaveBeenCalledWith('sellerDashboard');
   });
 });
 

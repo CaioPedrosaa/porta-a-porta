@@ -6,9 +6,16 @@ import type { AppState } from '../data/useAppState';
 import type { Account } from '../database/session';
 import { spacing } from '../theme';
 
-export function ProfileScreen({app, account}:{app:AppState; account:Account}){
+// Where each row goes comes in as a callback: the screen says what the row
+// means, and the navigator alone knows the route names.
+export function ProfileScreen({app, account, onSellerProfile, onSellerDashboard}:{
+ app:AppState;
+ account:Account;
+ onSellerProfile:()=>void;
+ onSellerDashboard:()=>void;
+}){
  const {
-  isSindico, setScreen, loadSellerProducts, loadSellerOrders, loadSellerSummary,
+  isSindico, loadSellerProducts, loadSellerOrders, loadSellerSummary,
   openResidents, confirmSignOut,
  } = app;
 
@@ -29,7 +36,7 @@ export function ProfileScreen({app, account}:{app:AppState; account:Account}){
      left={<Avatar icon="storefront-outline"/>}
      chevron
      onPress={()=>{
-      setScreen('sellerProfile');
+      onSellerProfile();
       loadSellerProducts();
       loadSellerOrders();
      }}
@@ -41,7 +48,7 @@ export function ProfileScreen({app, account}:{app:AppState; account:Account}){
      left={<Avatar icon="bar-chart-outline"/>}
      chevron
      onPress={()=>{
-      setScreen('sellerDashboard');
+      onSellerDashboard();
       loadSellerSummary();
      }}
     />

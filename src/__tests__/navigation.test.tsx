@@ -20,7 +20,7 @@ jest.mock('react-native-safe-area-context', () =>
 import useColorScheme from 'react-native/Libraries/Utilities/useColorScheme';
 import { NavigationContainer } from '@react-navigation/native';
 
-import { AppBar, TabBar, Text } from '../components';
+import { AppBar, ListRow, TabBar, Text } from '../components';
 import type { Chat, Order, Store } from '../data/types';
 import type { AppState } from '../data/useAppState';
 import type { Account } from '../database/session';
@@ -218,6 +218,79 @@ describe('the tree the session decides', () => {
       go(tab);
       expect(identityBars()).toBe(1);
     }
+  });
+});
+
+// The two entrance screens draw their own `Back`, and what it does is the
+// stack's `goBack`: the invite was opened from the login and the signup from
+// the invite, so unwinding is the same way out the Android button takes.
+describe('the authentication stack unwinds through its own back arrow', () => {
+  /** The arrow of the screen on top, which is the last one in the tree. */
+  function pressTopBack(rendered: ReturnType<typeof create>): void {
+    const arrows = rendered.root.findAll(
+      (node) =>
+        node.props.accessibilityLabel === 'Voltar' && typeof node.props.onPress === 'function'
+    );
+
+    act(() => {
+      arrows[arrows.length - 1].props.onPress();
+    });
+  }
+
+  it('from the invite back to the login', () => {
+    const rendered = mount(makeAppState());
+
+    go('invite');
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Invite');
+
+    pressTopBack(rendered);
+
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Login');
+  });
+
+  it('from the signup back to the invite', () => {
+    const rendered = mount(makeAppState());
+
+    go('invite');
+    go('signup');
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Signup');
+
+    pressTopBack(rendered);
+
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Invite');
+  });
+});
+
+// The rows of the profile reach the seller screens through the stack they are
+// in, so the route each one opens is asserted here and not only in the screen's
+// own test, which can see the callback but not where it lands.
+describe('the profile rows open the seller screens', () => {
+  function pressRow(rendered: ReturnType<typeof create>, title: string): void {
+    const row = rendered.root
+      .findAllByType(ListRow)
+      .find((node) => node.props.title === title)!;
+
+    act(() => {
+      row.props.onPress();
+    });
+  }
+
+  it('the seller profile row pushes the seller profile', () => {
+    const rendered = mount(resident());
+
+    go('profile');
+    pressRow(rendered, 'Perfil de vendedor');
+
+    expect(stackOf('profile')).toEqual(['Profile', 'SellerProfile']);
+  });
+
+  it('the dashboard row pushes the dashboard', () => {
+    const rendered = mount(resident());
+
+    go('profile');
+    pressRow(rendered, 'Dashboard de vendas');
+
+    expect(stackOf('profile')).toEqual(['Profile', 'SellerDashboard']);
   });
 });
 

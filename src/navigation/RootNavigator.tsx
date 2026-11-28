@@ -36,7 +36,7 @@ import {
   StoreScreen,
   WaitingScreen,
 } from '../screens';
-import { navigationRef, type ScreenParams, type TabKey } from './routes';
+import { navigateToScreen, navigationRef, type ScreenParams, type TabKey } from './routes';
 
 // Quatro abas fixas, e o carrinho não é uma delas: ele é um destino momentâneo
 // -- você entra, confere e sai -- então vive no header como sheet, e a aba que
@@ -194,8 +194,8 @@ function Stacked({
 }
 
 // A nossa tab bar, ligada ao navegador: a aba acesa é a focada, e tocar numa
-// aba já focada volta a pilha dela para a raiz -- que é o que `setScreen`
-// fazia, porque ele não tinha pilha nenhuma para preservar.
+// aba já focada volta a pilha dela para a raiz -- que é o que a navegação por
+// estado fazia, porque ela não tinha pilha nenhuma para preservar.
 function AppTabBar({ state, navigation }: BottomTabBarProps) {
   const focused = state.routes[state.index];
   const top = topRouteName(focused.state);
@@ -291,7 +291,12 @@ function HomeTab({ app, onOpenCart, onPickItem }: TreeProps) {
 function OrdersTab({ app, onOpenCart }: TreeProps) {
   return (
     <OrdersStack.Navigator screenOptions={HIDDEN_HEADER}>
-      <OrdersStack.Screen name="Orders">{() => <OrdersScreen app={app} />}</OrdersStack.Screen>
+      {/* "Ver a vitrine" crosses to another tab, which this stack's own
+          `navigation` cannot do -- that jump is what `navigateToScreen` is
+          for. */}
+      <OrdersStack.Screen name="Orders">
+        {() => <OrdersScreen app={app} onShowcase={() => navigateToScreen('home')} />}
+      </OrdersStack.Screen>
 
       <OrdersStack.Screen name="Review">
         {({ navigation, route }) => {
@@ -357,7 +362,14 @@ function ProfileTab({ app, account, onOpenCart }: TreeProps & { account: Account
   return (
     <ProfileStack.Navigator screenOptions={HIDDEN_HEADER}>
       <ProfileStack.Screen name="Profile">
-        {() => <ProfileScreen app={app} account={account} />}
+        {({ navigation }) => (
+          <ProfileScreen
+            app={app}
+            account={account}
+            onSellerProfile={() => navigation.navigate('SellerProfile')}
+            onSellerDashboard={() => navigation.navigate('SellerDashboard')}
+          />
+        )}
       </ProfileStack.Screen>
 
       <ProfileStack.Screen name="Residents">
@@ -381,7 +393,11 @@ function ProfileTab({ app, account, onOpenCart }: TreeProps & { account: Account
             cartCount={app.cart.length}
             onCart={onOpenCart}
           >
-            <SellerProfileScreen app={app} account={account} />
+            <SellerProfileScreen
+              app={app}
+              account={account}
+              onProductForm={() => navigation.navigate('SellerProductForm')}
+            />
           </Stacked>
         )}
       </ProfileStack.Screen>
@@ -465,8 +481,15 @@ export function RootNavigator({ app, onOpenCart, onPickItem }: TreeProps) {
       ) : (
         <AuthStack.Navigator screenOptions={HIDDEN_HEADER}>
           <AuthStack.Screen name="Login">{() => <LoginScreen app={app} />}</AuthStack.Screen>
-          <AuthStack.Screen name="Invite">{() => <InviteScreen app={app} />}</AuthStack.Screen>
-          <AuthStack.Screen name="Signup">{() => <SignupScreen app={app} />}</AuthStack.Screen>
+          {/* O "voltar" das duas telas de entrada é o `goBack` da pilha: do
+              convite se volta para o login, do cadastro para o convite, que é
+              exatamente de onde cada uma foi aberta. */}
+          <AuthStack.Screen name="Invite">
+            {({ navigation }) => <InviteScreen app={app} onBack={() => navigation.goBack()} />}
+          </AuthStack.Screen>
+          <AuthStack.Screen name="Signup">
+            {({ navigation }) => <SignupScreen app={app} onBack={() => navigation.goBack()} />}
+          </AuthStack.Screen>
         </AuthStack.Navigator>
       )}
     </NavigationContainer>

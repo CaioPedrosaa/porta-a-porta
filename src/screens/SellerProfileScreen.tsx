@@ -6,11 +6,15 @@ import type { AppState } from '../data/useAppState';
 import type { Account } from '../database/session';
 import { spacing } from '../theme';
 
-export function SellerProfileScreen({app, account}:{app:AppState; account:Account}){
+export function SellerProfileScreen({app, account, onProductForm}:{
+ app:AppState;
+ account:Account;
+ onProductForm:()=>void;
+}){
  const {
   sellerRating, sellerOrders, activeSellerProducts, advance, openSellerConversation,
   setProductTitle, setProductDescription, setProductPrice, setProductImage,
-  setEditingProductId, setScreen, handleDeactivateSellerProduct,
+  setEditingProductId, handleDeactivateSellerProduct,
  } = app;
 
  return (
@@ -84,7 +88,7 @@ export function SellerProfileScreen({app, account}:{app:AppState; account:Accoun
       setProductPrice('');
       setProductImage('');
       setEditingProductId(null);
-      setScreen('sellerProductForm');
+      onProductForm();
      },
     }}
    />
@@ -99,7 +103,7 @@ export function SellerProfileScreen({app, account}:{app:AppState; account:Accoun
       icon="pricetag-outline"
       title="Nenhum produto ativo"
       message="Cadastre o que você faz para os vizinhos verem."
-      action={{label:'Adicionar produto',onPress:()=>setScreen('sellerProductForm')}}
+      action={{label:'Adicionar produto',onPress:onProductForm}}
      />
     }
    >
@@ -125,7 +129,7 @@ export function SellerProfileScreen({app, account}:{app:AppState; account:Accoun
          setProductPrice(String(p.preco).replace('.',','));
          setProductImage(p.foto_url??'');
          setEditingProductId(p.id);
-         setScreen('sellerProductForm');
+         onProductForm();
         }}
        />
 
