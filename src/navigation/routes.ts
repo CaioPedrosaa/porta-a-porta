@@ -2,7 +2,7 @@ import { CommonActions, createNavigationContainerRef } from '@react-navigation/n
 
 import type { Screen } from '../data/types';
 
-/** As quatro abas, pelas chaves que a `TabBar` já usava. */
+/** The four tabs, by the keys the `TabBar` already used. */
 export type TabKey = 'home' | 'orders' | 'chat' | 'profile';
 
 // What the container itself holds: the four tabs, or -- when there is no
@@ -63,9 +63,9 @@ const TARGETS = {
   sellerProductForm: { tab: 'profile', route: 'SellerProductForm' },
 } satisfies Partial<Record<Screen, Target>>;
 
-// Toda chave que alguém pode pedir, e só elas: `cart` e `pending` não estão em
-// `TARGETS`, então `navigateToScreen('cart')` não compila em vez de não fazer
-// nada.
+// Every key anyone can ask for, and only those: `cart` and `pending` are not
+// in `TARGETS`, so `navigateToScreen('cart')` fails to compile instead of
+// doing nothing.
 export type RoutableScreen = keyof typeof TARGETS;
 
 // Which identity each route needs to be asked for. The param carries who the
@@ -116,9 +116,9 @@ export function navigateToScreen(screen: RoutableScreen, params?: object): void 
   const target = TARGETS[screen];
 
   if (!navigationRef.isReady()) {
-    // Nenhum caminho do app cai aqui hoje -- quem navega já tem a árvore
-    // montada -- mas um drop silencioso é bug invisível. Só o nome da rota: a
-    // Regra 9 vale também para log de desenvolvimento.
+    // No path through the app lands here today -- whoever navigates already has
+    // the tree mounted -- but a silent drop is an invisible bug. The route name
+    // and nothing else: Rule 9 holds for development logs too.
     if (__DEV__) {
       console.warn(
         `[navigation] "${screen}" foi pedido antes de o navegador estar pronto e nada aconteceu.`

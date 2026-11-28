@@ -28,10 +28,11 @@ import { useAppState } from './src/data/useAppState';
 import { RootNavigator, navigateToScreen } from './src/navigation';
 import type { Product } from './src/data/types';
 
-// Só a view, e cada vez menos: quem decide para onde se vai é o navegador em
-// `src/navigation/`, e o que o app sabe vive em `useAppState`. O que sobra aqui
-// são os dois sheets -- o do item e o do carrinho -- porque sheet não é rota:
-// você entra, confere e sai sem sair de onde estava (DESIGN.md seção 12.7).
+// The view alone, and less of it every time: where you go is decided by the
+// navigator in `src/navigation/`, and what the app knows lives in
+// `useAppState`. What is left here are the two sheets -- the item's and the
+// cart's -- because a sheet is not a route: you come in, check and leave
+// without leaving where you were (DESIGN.md section 12.7).
 export default function App(){
  const app = useAppState();
  const { booting, cart, add, checkout } = app;
@@ -69,7 +70,7 @@ export default function App(){
      onPickItem={(p)=>{setSheetQty(1);setSheetItem(p);}}
     />
 
-    {/* Sheet do item: a única porta de entrada do carrinho (DESIGN.md seção 5). */}
+    {/* The item sheet: the cart's only way in (DESIGN.md section 5). */}
     <Modal
      visible={sheetItem!==null}
      animationType="slide"
@@ -79,11 +80,11 @@ export default function App(){
      {sheetItem&&
       <View style={{flex:1,backgroundColor:t.colors.surface2}}>
        <ScrollView contentContainerStyle={{paddingBottom:spacing.xl}}>
-        {/* A foto ocupa o topo inteiro do sheet, sem barra acima dela: é a
-            primeira coisa que decide se a pessoa quer o item (proposta, tela
-            `sheet`). O fechar flutua sobre ela, num disco escuro que funciona
-            tanto sobre foto clara quanto escura. Sem foto, o mesmo bloco
-            tingido das listas. */}
+        {/* The photo takes the sheet's whole top, with no bar above it: it is
+            the first thing that decides whether the person wants the item
+            (proposal, `sheet` screen). The close button floats over it, on a
+            dark disc that works over both a light and a dark photo. With no
+            photo, the same tinted block the lists use. */}
         {sheetItem.image
          ? <Image source={{uri:sheetItem.image}} style={{width:'100%',height:270}}/>
          : <View style={{width:'100%',height:270,backgroundColor:t.brandSoft,alignItems:'center',justifyContent:'center'}}>

@@ -38,9 +38,10 @@ import {
 } from '../screens';
 import { navigateToScreen, navigationRef, type ScreenParams, type TabKey } from './routes';
 
-// Quatro abas fixas, e o carrinho não é uma delas: ele é um destino momentâneo
-// -- você entra, confere e sai -- então vive no header como sheet, e a aba que
-// sobra fica com Mensagens, que é um lugar onde se volta (DESIGN.md seção 5).
+// Four fixed tabs, and the cart is not one of them: it is a momentary
+// destination -- you come in, check and leave -- so it lives in the header as a
+// sheet, and the tab that frees up goes to Mensagens, which is a place you come
+// back to (DESIGN.md section 5).
 const TABS: Tab<TabKey>[] = [
   { key: 'home', icon: 'storefront-outline', label: 'Vitrine' },
   { key: 'orders', icon: 'receipt-outline', label: 'Pedidos' },
@@ -48,12 +49,12 @@ const TABS: Tab<TabKey>[] = [
   { key: 'profile', icon: 'person-outline', label: 'Perfil' },
 ];
 
-// A conversa é a única tela sem tab bar -- confirmado no simulador: ela abre
-// com a AppBar de voltar no topo e o campo de mensagem embaixo, e nada mais.
-// Toda outra tela empilhada (loja, avaliação, moradores, perfil de vendedor,
-// dashboard, formulário) continua com a barra visível. Como a `tabBar` é a
-// nossa, o `tabBarStyle` do bottom-tabs não é lido por ninguém: a lista é
-// declarada aqui, por rota, e quem a consulta é a barra, logo abaixo.
+// The conversation is the only screen with no tab bar -- confirmed in the
+// simulator: it opens with the back AppBar on top and the message field at the
+// bottom, and nothing else. Every other stacked screen (store, review,
+// residents, seller profile, dashboard, product form) keeps the bar visible.
+// Since the `tabBar` is ours, nobody reads the bottom-tabs `tabBarStyle`: the
+// list is declared here, by route, and the bar below is who consults it.
 const ROUTES_WITHOUT_TAB_BAR: readonly string[] = ['Conversation'];
 
 type AuthParamList = {
@@ -102,31 +103,34 @@ const ChatStack = createNativeStackNavigator<ChatParamList>();
 const ProfileStack = createNativeStackNavigator<ProfileParamList>();
 const Tabs = createBottomTabNavigator<TabParamList>();
 
-// A AppBar é a única barra de topo do app (DESIGN.md), então o header do
-// navegador nunca aparece.
+// The AppBar is the app's only top bar (DESIGN.md), so the navigator's own
+// header never shows.
 const HIDDEN_HEADER = { headerShown: false } as const;
 
-// Os títulos da volta vieram verbatim do mapa `back` que morreu com esta
-// tarefa, e são inconsistentes entre si: `Store` mostra "Lojas da vizinhança",
-// que é o destino da volta, enquanto `Residents` mostra "Moradores", que é a
-// tela atual. Não normalizar aqui -- mudar texto visível é decisão de produto.
+// The back titles came verbatim from the `back` map in `App.tsx`, which this
+// navigator replaced when it was first built, and they are inconsistent with
+// each other: `Store` says "Lojas da vizinhança", which is where the chevron
+// goes, while `Residents` says "Moradores", which is the screen you are on. Not
+// normalised here -- changing visible text is a product decision.
 
-// O container pinta fundo, e sem `theme` ele pinta com o cinza fixo do
-// `DefaultTheme`, que não ouve `useColorScheme`: no dark isso dava texto branco
-// sobre cinza claro (Regra 5 e Regra 7). As cores vêm todas de `src/theme/`.
+// The container paints a background, and with no `theme` it paints it with
+// `DefaultTheme`'s fixed grey, which does not listen to `useColorScheme`: in
+// dark that gave white text on light grey (Rule 5 and Rule 7). Every colour
+// here comes from `src/theme/`.
 //
-// É o `theme` que resolve, e não um `contentStyle` nas telas, porque
-// `colors.background` do container é lido em três lugares diferentes do
-// native-stack: o `contentStyle` padrão da tela
-// (`NativeStackView.native.tsx:497`), o `nativeContainerStyle`, que é o que
-// aparece *durante* o push (`:607`), e o `<Background>` do
-// `@react-navigation/elements` (`Background.tsx:21`), que fica atrás das safe
-// areas. Um `contentStyle` cobriria só o primeiro.
+// The `theme` is what fixes it, and not a `contentStyle` on the screens,
+// because the container's `colors.background` is read in three different places
+// of the native-stack: the screen's default `contentStyle`
+// (`NativeStackView.native.tsx:497`), the `nativeContainerStyle`, which is what
+// shows *during* the push (`:607`), and `@react-navigation/elements`'
+// `<Background>` (`Background.tsx:21`), which sits behind the safe areas. A
+// `contentStyle` would cover only the first.
 //
-// O cast existe porque os tokens de chrome são `PlatformColor` -- objetos
-// opacos, não string -- e o react-navigation tipa `Theme['colors']` como
-// `string`. Em runtime os valores só vão para `backgroundColor` de um style,
-// que aceita `OpaqueColorValue`. A alternativa seria hex, que a Regra 4 proíbe.
+// The cast is there because the chrome tokens are `PlatformColor` -- opaque
+// objects, not strings -- while react-navigation types `Theme['colors']` as
+// `string`. At runtime the values only ever reach a style's `backgroundColor`,
+// which accepts `OpaqueColorValue`. The alternative would be hex, which Rule 4
+// forbids.
 function toNavigationTheme(theme: Theme): NavigationTheme {
   const base = theme.scheme === 'dark' ? DarkTheme : DefaultTheme;
   const tone = (name: Parameters<typeof toneColor>[1]) =>
@@ -169,9 +173,9 @@ function OnExit({ onExit, children }: { onExit: () => void; children: React.Reac
   return <>{children}</>;
 }
 
-// Toda tela empilhada veste a mesma barra: chevron, título e carrinho. O
-// chevron é o `goBack` do navegador, para que ele, o gesto e o botão do
-// Android sigam o mesmo caminho.
+// Every stacked screen wears the same bar: chevron, title and cart. The
+// chevron is the navigator's `goBack`, so that it, the gesture and the Android
+// button all take the same way out.
 function Stacked({
   title,
   onBack,
@@ -193,9 +197,10 @@ function Stacked({
   );
 }
 
-// A nossa tab bar, ligada ao navegador: a aba acesa é a focada, e tocar numa
-// aba já focada volta a pilha dela para a raiz -- que é o que a navegação por
-// estado fazia, porque ela não tinha pilha nenhuma para preservar.
+// Our own tab bar, wired to the navigator: the lit tab is the focused one, and
+// touching a tab that is already focused takes its stack back to the root --
+// which is what the state-driven navigation did, because it had no stack to
+// preserve in the first place.
 function AppTabBar({
   state,
   navigation,
@@ -262,9 +267,10 @@ type TreeProps = {
 function HomeTab({ app, onOpenCart, onPickItem }: TreeProps) {
   return (
     <HomeStack.Navigator screenOptions={HIDDEN_HEADER}>
-      {/* A vitrine é a única raiz de aba com barra: é dela que o carrinho
-          precisa estar à mão. Nas outras o título da própria tela já diz onde
-          você está, e uma barra repetindo isso só rouba altura. */}
+      {/* The showcase is the only tab root with a bar: it is the one the cart
+          has to be within reach of. On the others the screen's own title
+          already says where you are, and a bar repeating it only steals
+          height. */}
       <HomeStack.Screen name="Home">
         {() => (
           <View style={{ flex: 1 }}>
@@ -274,10 +280,10 @@ function HomeTab({ app, onOpenCart, onPickItem }: TreeProps) {
         )}
       </HomeStack.Screen>
 
-      {/* A barra fica fora do `if` do dado: uma rota sem o que mostrar ainda
-          tem de ter a seta, senão a pessoa fica presa numa tela em branco com
-          só o gesto do sistema para sair. O corpo vazio é o mínimo desta
-          rodada -- estado vazio desenhado é outra conversa. */}
+      {/* The bar sits outside the data's `if`: a route with nothing to show
+          still has to have the chevron, or the person is stuck on a blank
+          screen with only the system gesture to get out. The empty body is the
+          minimum here -- a drawn empty state is another conversation. */}
       <HomeStack.Screen name="Store">
         {({ navigation, route }) => {
           // The param says which store this route is; the state says which one
@@ -285,12 +291,12 @@ function HomeTab({ app, onOpenCart, onPickItem }: TreeProps) {
           // its way, and whenever a stale store is left behind -- and drawing
           // the wrong neighbour's menu is worse than drawing nothing, because
           // the prices and the item sheet would be somebody else's.
-          // `route.params` is read with `?.` because the route can be reached
-          // without one: the container's ref is typed as `ParamListBase`, so a
-          // `navigate('Store')` from anywhere compiles. Reading a missing param
-          // as a plain property throws in render, and a throw in render takes
-          // the whole container down -- not one screen. An absent param lands
-          // on the same "no payload" path a mismatched one does.
+          // `route.params` is read with `?.` because the route can still be
+          // reached without one: the nested form of the navigate action is not
+          // type-checked (see `navigationRef` in `routes.ts`). Reading a
+          // missing param as a plain property throws in render, and a throw in
+          // render takes the whole container down -- not one screen. An absent
+          // param lands on the same "no payload" path a mismatched one does.
           const store =
             app.selectedStore?.id === route.params?.lojaId ? app.selectedStore : null;
 
@@ -354,10 +360,11 @@ function OrdersTab({ app, onOpenCart }: TreeProps) {
 function ChatTab({ app, onOpenCart }: TreeProps) {
   return (
     <ChatStack.Navigator screenOptions={HIDDEN_HEADER}>
-      {/* A lista de conversas recarrega ao ser focada, e o listener vive aqui e
-          não dentro da tela: `ChatScreen` sem `useFocusEffect` é o que mantém
-          os testes dela rodando sem provider de navegação. Antes havia duas
-          portas para esta tela e só uma recarregava; sobrou a aba. */}
+      {/* The conversation list reloads when it is focused, and the listener
+          lives here and not inside the screen: a `ChatScreen` with no
+          `useFocusEffect` is what keeps its own tests running without a
+          navigation provider. There used to be two doors to this screen and
+          only one reloaded; the tab is the one that is left. */}
       <ChatStack.Screen name="Chat" listeners={{ focus: () => void app.loadChats() }}>
         {() => <ChatScreen app={app} />}
       </ChatStack.Screen>
@@ -524,9 +531,9 @@ export function RootNavigator({ app, onOpenCart, onPickItem }: TreeProps) {
       ) : (
         <AuthStack.Navigator screenOptions={HIDDEN_HEADER}>
           <AuthStack.Screen name="Login">{() => <LoginScreen app={app} />}</AuthStack.Screen>
-          {/* O "voltar" das duas telas de entrada é o `goBack` da pilha: do
-              convite se volta para o login, do cadastro para o convite, que é
-              exatamente de onde cada uma foi aberta. */}
+          {/* The "back" of the two entrance screens is the stack's own
+              `goBack`: the invite goes back to the login and the signup to the
+              invite, which is exactly where each was opened from. */}
           <AuthStack.Screen name="Invite">
             {({ navigation }) => <InviteScreen app={app} onBack={() => navigation.goBack()} />}
           </AuthStack.Screen>

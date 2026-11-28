@@ -5,9 +5,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { radius, spacing, touchTarget, useTheme, weight } from '../theme';
 import { Text } from './Text';
 
-// O único header do app. Numa raiz de aba ele diz onde você está; em qualquer
-// tela em que você entrou, a identidade dá lugar à volta. O carrinho fica à
-// direita nos dois casos, porque é alcançável de qualquer lugar.
+// The app's only header. On a tab's root it says where you are; on any screen
+// you walked into, the identity gives way to the way back. The cart sits on
+// the right in both cases, because it is reachable from anywhere.
 export function AppBar({
  back,
  cartCount,

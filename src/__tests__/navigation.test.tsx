@@ -1,8 +1,8 @@
 import React from 'react';
 import { act, create } from 'react-test-renderer';
 
-// expo-asset nao esta instalado, e o teste nao e sobre a fonte de icones:
-// o Ionicons entra como no de arvore com as mesmas props.
+// expo-asset is not installed, and this test is not about the icon font: the
+// Ionicons comes in as a tree node carrying the same props.
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: (props: Record<string, unknown>) =>
     require('react').createElement('Ionicons', props),
@@ -81,8 +81,9 @@ const pedido: Order = {
 // for -- and with two different numbers here, reading `id` instead fails.
 const conversa: Chat = { id: 41, pedidoId: 9, name: 'Marta Souza', preview: 'Já saiu', time: '14:05' };
 
-// Um estado completo de morador confirmado: a loja, o pedido e a conversa
-// precisam existir para que as telas empilhadas que dependem deles rendereizem.
+// A complete state for a confirmed resident: the store, the pedido and the
+// conversation all have to exist for the stacked screens that depend on them
+// to render.
 function resident(overrides: Partial<AppState> = {}): AppState {
   return makeAppState({
     account: account('CONFIRMADO'),
@@ -148,7 +149,7 @@ function texts(rendered: ReturnType<typeof create>): string[] {
   return out;
 }
 
-/** O título da seta, que a AppBar desenha com o papel `nav`. */
+/** The chevron's title, which the AppBar draws with the `nav` role. */
 function backTitle(rendered: ReturnType<typeof create>): string | undefined {
   const label = rendered.root
     .findAllByType(Text)
@@ -161,7 +162,7 @@ function hasTabBar(rendered: ReturnType<typeof create>): boolean {
   return rendered.root.findAllByType(TabBar).length > 0;
 }
 
-/** Os nomes das rotas na pilha de uma aba, de baixo para cima. */
+/** The route names in a tab's stack, bottom to top. */
 function stackOf(tab: TabKey): string[] {
   const root = navigationRef.isReady() ? navigationRef.getRootState() : undefined;
   const nested = root?.routes.find((route) => route.name === tab)?.state;
@@ -206,11 +207,11 @@ describe('the tree the session decides', () => {
     );
   });
 
-  // A vitrine é a única raiz de aba com barra de topo; nas outras o título da
-  // própria tela já diz onde você está. A contagem é da árvore inteira porque
-  // o bottom-tabs mantém montada (e escondida) a aba que já foi visitada: a
-  // barra da vitrine continua na árvore depois de trocar de aba, então o que
-  // se afirma aqui é que nenhuma outra raiz acrescenta uma.
+  // The showcase is the only tab root with a top bar; on the others the
+  // screen's own title already says where you are. The count is over the whole
+  // tree because bottom-tabs keeps a tab that has been visited mounted (and
+  // hidden): the showcase's bar is still in the tree after switching tabs, so
+  // what is asserted here is that no other root adds one.
   it('only the showcase root wears the identity bar', () => {
     const rendered = mount(resident());
 
@@ -346,7 +347,8 @@ describe('the back titles of the stacked screens', () => {
 });
 
 describe('the tab bar', () => {
-  // Confirmado no simulador: a conversa é a única tela sem tab bar.
+  // Confirmed in the simulator: the conversation is the only screen with no
+  // tab bar.
   it('is gone on the conversation and nowhere else', () => {
     const rendered = mount(resident());
 
@@ -394,8 +396,8 @@ describe('the tab bar', () => {
 });
 
 describe('the Mensagens list', () => {
-  // O defeito que a tarefa 6 destapou: a aba era a única porta para a tela e
-  // não recarregava nada, então entrar por ela podia mostrar conversa velha.
+  // The defect task 6 uncovered: the tab was the only door to the screen and
+  // reloaded nothing, so coming in through it could show a stale conversation.
   it('reloads when the tab is focused', () => {
     const app = resident();
     const rendered = mount(app);
@@ -487,9 +489,9 @@ describe('the product form cleans itself up on the way out', () => {
     assertCleared(app);
   });
 
-  // O gesto do iOS e o botão do Android não passam pelo `onPress` da seta:
-  // os dois chegam como um pop, que é o que `goBack` dispara aqui. Era isso
-  // que deixava o formulário cheio para o próximo "Novo produto".
+  // The iOS gesture and the Android button do not go through the chevron's
+  // `onPress`: both arrive as a pop, which is what `goBack` dispatches here.
+  // That is what left the form filled for the next "Novo produto".
   it('clears on a pop that never touched the arrow', () => {
     const app = resident();
 
@@ -520,10 +522,10 @@ describe('the product form cleans itself up on the way out', () => {
   });
 });
 
-// Ir para dentro empilha; ir para um destino que já está na pilha volta até
-// ele. O react-navigation 7 mudou o `navigate`: ele não volta mais sozinho,
-// empurra uma cópia -- e era isso que deixava o formulário salvo na pilha,
-// com a limpeza nunca rodando.
+// Going inwards pushes; going to a destination that is already in the stack
+// comes back to it. React Navigation 7 changed `navigate`: it no longer walks
+// back on its own, it pushes a copy -- and that is what left the saved form in
+// the stack, with its cleanup never running.
 describe('navigating to a destination already in the stack', () => {
   it('pushes when the destination is not in the stack yet', () => {
     mount(resident());
@@ -535,9 +537,9 @@ describe('navigating to a destination already in the stack', () => {
     expect(stackOf('profile')).toEqual(['Profile', 'SellerProfile', 'SellerProductForm']);
   });
 
-  // O caminho do `saveSellerProduct`: ele salva e vai para o perfil do
-  // vendedor, que está embaixo. O formulário tem de sair da pilha, senão a
-  // limpeza não roda e o gesto de voltar cai nele de novo.
+  // The `saveSellerProduct` path: it saves and goes to the seller profile,
+  // which is underneath. The form has to leave the stack, or its cleanup never
+  // runs and the back gesture lands on it again.
   it('comes back to the seller profile and takes the form out of the stack', () => {
     const app = resident();
 
@@ -551,8 +553,8 @@ describe('navigating to a destination already in the stack', () => {
     expect(app.setProductTitle).toHaveBeenCalledWith('');
   });
 
-  // O caminho do `submitReview`. Com a cópia empilhada, o gesto de voltar na
-  // lista de pedidos reentrava em `Review` já sem `reviewOrder`.
+  // The `submitReview` path. With the copy stacked, the back gesture on the
+  // order list re-entered `Review` with no `reviewOrder` left.
   it('comes back to the orders list without leaving the review behind', () => {
     mount(resident());
 
@@ -563,7 +565,7 @@ describe('navigating to a destination already in the stack', () => {
     expect(stackOf('orders')).toEqual(['Orders']);
   });
 
-  // O caminho do `closeStore`, que a loja vazia ainda chama ("Ver as lojas").
+  // The `closeStore` path, which the empty store still calls ("Ver as lojas").
   it('comes back to the showcase root without a second copy of it', () => {
     mount(resident());
 
@@ -583,8 +585,8 @@ describe('navigating to a destination already in the stack', () => {
     expect(stackOf('profile')).toEqual(['Profile']);
   });
 
-  // Abrir outra loja estando numa não empilha duas lojas: a loja é uma tela
-  // só, que lê `selectedStore`.
+  // Opening another store while on one does not stack two stores: the store is
+  // a single screen, which reads `selectedStore`.
   it('stays on a single store screen when another store is opened', () => {
     mount(resident());
 
@@ -595,8 +597,8 @@ describe('navigating to a destination already in the stack', () => {
   });
 });
 
-// Sem isto, trocar o componente de uma rota não derruba nenhum teste: o
-// título do back e a tab bar vêm do navegador, não da tela.
+// Without this, swapping a route's component breaks no test: the back title
+// and the tab bar come from the navigator, not from the screen.
 describe('each route renders its own screen', () => {
   const SCREEN_OF: Record<string, React.ElementType> = {
     Home: HomeScreen,
@@ -632,9 +634,9 @@ describe('each route renders its own screen', () => {
     ['sellerProductForm', 'profile'],
   ];
 
-  // O que está na pilha está montado -- o native-stack mantém montada a tela
-  // de baixo, e é disso que a vitrine depende para voltar na posição. O que
-  // não está na pilha não pode aparecer.
+  // What is in the stack is mounted -- the native-stack keeps the screen
+  // underneath mounted, and that is what the showcase depends on to come back
+  // in position. What is not in the stack must not show up.
   it.each(cases)('%p renders the screen its route declares', (screen, tab) => {
     const rendered = mount(resident());
 
@@ -678,9 +680,9 @@ describe('each route renders its own screen', () => {
   });
 });
 
-// A regressão que o Mateus viu no simulador: sem `theme`, o container pinta
-// o fundo de todas as telas com o cinza fixo do DefaultTheme, que não segue
-// o esquema do sistema -- texto branco sobre cinza claro no dark.
+// The regression caught in the simulator: with no `theme`, the container
+// paints every screen's background with DefaultTheme's fixed grey, which does
+// not follow the system scheme -- white text on light grey in dark.
 describe('the navigation theme follows the app theme', () => {
   function navigationTheme(rendered: ReturnType<typeof create>) {
     return rendered.root.findByType(NavigationContainer).props.theme;
@@ -722,8 +724,8 @@ describe('the navigation theme follows the app theme', () => {
   });
 });
 
-// Uma rota empilhada sem o dado que ela mostra não pode virar beco sem saída:
-// a barra e a seta continuam lá, mesmo que o corpo fique vazio.
+// A stacked route without the data it shows must not become a dead end: the
+// bar and the chevron stay there even when the body is empty.
 describe('a stacked route without its data is still escapable', () => {
   it('the store keeps its bar and its chevron without a selected store', () => {
     const rendered = mount(resident({ selectedStore: null }));
@@ -791,12 +793,12 @@ describe('a stacked route revalidates its payload against its param', () => {
     expect(rendered.root.findAllByType(ReviewScreen)).toHaveLength(1);
   });
 
-  // `navigateToScreen` will not let a param be omitted, but the container's ref
-  // is exported as `ParamListBase`, so `navigationRef.navigate('Store')`
-  // compiles from anywhere -- and reading `route.params.lojaId` off nothing
+  // Neither `navigateToScreen` nor the typed ref lets a param be omitted any
+  // more, but the nested form of the action is not checked, so a param-less
+  // route is still reachable -- and reading `route.params.lojaId` off nothing
   // throws during render, which unmounts the whole container and not just the
-  // screen. The param-less navigation is dispatched here the way a caller that
-  // skipped the helper would reach it.
+  // screen. The action is dispatched here the way a caller that skipped the
+  // helper would reach it.
   function goWithoutParams(tab: TabKey, route: string): void {
     act(() => {
       navigationRef.dispatch(
