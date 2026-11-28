@@ -261,6 +261,7 @@ describe('checkout screen', () => {
     expect(linhas.some((linha) => linha.includes('70,50'))).toBe(true);
 
     // Nada foi pedido só por abrir a tela.
+    expect(app.confirmCheckout).not.toHaveBeenCalled();
     expect(app.checkout).not.toHaveBeenCalled();
 
     tree.root
@@ -268,7 +269,9 @@ describe('checkout screen', () => {
       .find((botao) => botao.props.title === 'Confirmar pedido')!
       .props.onPress();
 
-    expect(app.checkout).toHaveBeenCalledTimes(1);
+    // O botão pede a confirmação; quem salva é o `checkout`, depois do alerta.
+    expect(app.confirmCheckout).toHaveBeenCalledTimes(1);
+    expect(app.checkout).not.toHaveBeenCalled();
   });
 
   it('com um vendedor só, nomeia o vizinho', () => {
@@ -291,7 +294,7 @@ describe('checkout screen', () => {
 
     tree.root.findByType(Button).props.onPress();
     expect(onShowcase).toHaveBeenCalledTimes(1);
-    expect(app.checkout).not.toHaveBeenCalled();
+    expect(app.confirmCheckout).not.toHaveBeenCalled();
   });
 });
 

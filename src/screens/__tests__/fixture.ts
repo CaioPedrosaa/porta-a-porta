@@ -109,6 +109,7 @@ export function makeAppState(overrides: Partial<AppState> = {}): AppState {
     loadSellerSummary: jest.fn(),
     add: jest.fn(),
     checkout: jest.fn(),
+    confirmCheckout: jest.fn(),
     advance: jest.fn(),
     handleSendMessage: jest.fn(),
   };

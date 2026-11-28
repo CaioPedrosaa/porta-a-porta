@@ -46,6 +46,11 @@ import { initializeDatabase, seedDatabase } from '../database/setup';
 // needs a value from here, that would be a real cycle. The leaf module is the
 // data layer's door (see `src/navigation/index.ts`).
 import { navigateToScreen } from '../navigation/routes';
+// Mesmo motivo do import acima: o módulo-folha, não a barrica. `formatBRL` é
+// função pura e mora com o `Price` porque a moeda e o algarismo tabular
+// viajam juntos (comentário em `lib/format.ts`); aqui ela escreve o total
+// dentro do alerta de confirmação.
+import { formatBRL } from '../components/Price';
 
 import type {
   Chat,
@@ -780,6 +785,28 @@ export function useAppState() {
     }
   }
 
+  // O pedido chega para um vizinho e o app não tem como desfazê-lo: o alerta é
+  // a última parada, com o que vai ser pedido escrito nele. Carrinho vazio cai
+  // direto no `checkout`, que é quem já sabe dizer isso.
+  function confirmCheckout() {
+    if (!cart.length) {
+      void checkout();
+      return;
+    }
+
+    const total = cart.reduce((soma, produto) => soma + produto.price, 0);
+
+    Alert.alert(
+      'Confirmar pedido?',
+      `${cart.length} ${cart.length === 1 ? 'item' : 'itens'}, ${formatBRL(total)}. ` +
+        'O vizinho recebe o pedido e a entrega é combinada pelo chat.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Confirmar', onPress: () => void checkout() },
+      ]
+    );
+  }
+
   function openReview(order: Order) {
     setReviewOrder(order);
     setReviewScore(0);
@@ -897,7 +924,7 @@ export function useAppState() {
     loadSellerOrders, loadSellerProducts, saveSellerProduct,
     handleDeactivateSellerProduct, openReview, submitReview, loadChats,
     openSellerConversation, loadConversation, loadSellerSummary,
-    add, checkout, advance, handleSendMessage,
+    add, checkout, confirmCheckout, advance, handleSendMessage,
   };
 }
 

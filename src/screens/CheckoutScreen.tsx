@@ -23,7 +23,7 @@ import { resolveImage } from '../images/catalog';
 // Tela, e não um segundo passo dentro do sheet: tem seta de voltar, tem
 // endereço próprio na pilha da Vitrine e renderiza sozinha no teste.
 export function CheckoutScreen({app, onShowcase}:{app:AppState; onShowcase:()=>void}){
- const {cart, checkout} = app;
+ const {cart, confirmCheckout} = app;
  const t = useTheme();
 
  const total = cart.reduce((soma,produto)=>soma+produto.price,0);
@@ -95,7 +95,7 @@ export function CheckoutScreen({app, onShowcase}:{app:AppState; onShowcase:()=>v
      title="Confirmar pedido"
      wide
      accessibilityLabel="Confirmar pedido"
-     onPress={checkout}
+     onPress={confirmCheckout}
     />
    </View>
   </View>
