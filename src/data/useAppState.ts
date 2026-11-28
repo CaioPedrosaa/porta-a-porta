@@ -39,6 +39,12 @@ import {
   type Session,
 } from '../database/session';
 import { initializeDatabase, seedDatabase } from '../database/setup';
+// `./routes` and not the `../navigation` barrel: the barrel also exports the
+// navigator, which would pull the whole tree and every screen into the data
+// layer's own graph for one function. Nothing breaks today only because every
+// screen's `AppState` import is type-only and is erased; the day one of them
+// needs a value from here, that would be a real cycle. The leaf module is the
+// data layer's door (see `src/navigation/index.ts`).
 import { navigateToScreen } from '../navigation/routes';
 
 import type {
