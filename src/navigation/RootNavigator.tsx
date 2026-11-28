@@ -196,7 +196,11 @@ function Stacked({
 // A nossa tab bar, ligada ao navegador: a aba acesa é a focada, e tocar numa
 // aba já focada volta a pilha dela para a raiz -- que é o que a navegação por
 // estado fazia, porque ela não tinha pilha nenhuma para preservar.
-function AppTabBar({ state, navigation }: BottomTabBarProps) {
+function AppTabBar({
+  state,
+  navigation,
+  onReenter,
+}: BottomTabBarProps & { onReenter: (tab: TabKey) => void }) {
   const focused = state.routes[state.index];
   const top = topRouteName(focused.state);
 
@@ -223,12 +227,21 @@ function AppTabBar({ state, navigation }: BottomTabBarProps) {
           // `popToTop` is aimed at the tab's own stack, by key. The key is
           // missing until that stack has rendered once, and an action with no
           // target bubbles with nobody to handle it -- a no-op that looks like
-          // a dispatch. A stack with no state yet has not left its initial
-          // route, so there is nothing to pop: skip it and say so.
+          // a dispatch.
           const stack = route.state?.key;
+          const deep = (route.state?.index ?? 0) > 0;
 
-          if (stack) {
+          // Two answers to a touch on the tab that is already lit, and they
+          // have to coexist: the stack goes back to its root, and the root
+          // reloads. Popping is what hands the root its `focus` back, and the
+          // focus listener is who reloads -- so for a deep stack the pop
+          // covers both. A stack already at its root (or with no state yet,
+          // which has not left its initial route either) has nothing to pop
+          // and emits no `focus`, so the re-entry is announced instead.
+          if (stack && deep) {
             navigation.dispatch({ ...StackActions.popToTop(), target: stack });
+          } else {
+            onReenter(key);
           }
 
           return;
@@ -467,10 +480,20 @@ export function RootNavigator({ app, onOpenCart, onPickItem }: TreeProps) {
 
   if (account && account.status !== 'CONFIRMADO') return <WaitingScreen app={app} />;
 
+  // Touching the lit tab while its root is already on screen emits no `focus`,
+  // so the one root that reloads on focus has to be told. Mensagens is that
+  // root; the others load from the row that opens them.
+  const onReenter = (tab: TabKey) => {
+    if (tab === 'chat') void app.loadChats();
+  };
+
   return (
     <NavigationContainer ref={navigationRef} theme={toNavigationTheme(theme)}>
       {account ? (
-        <Tabs.Navigator screenOptions={HIDDEN_HEADER} tabBar={(props) => <AppTabBar {...props} />}>
+        <Tabs.Navigator
+          screenOptions={HIDDEN_HEADER}
+          tabBar={(props) => <AppTabBar {...props} onReenter={onReenter} />}
+        >
           <Tabs.Screen name="home">
             {() => <HomeTab app={app} onOpenCart={onOpenCart} onPickItem={onPickItem} />}
           </Tabs.Screen>

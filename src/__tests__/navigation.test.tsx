@@ -421,6 +421,40 @@ describe('the Mensagens list', () => {
     expect(navigationRef.getCurrentRoute()?.name).toBe('Chat');
     expect(app.loadChats).toHaveBeenCalledTimes(1);
   });
+
+  // Touching the lit tab while the list is already on screen emits no `focus`,
+  // so before this the list could only be refreshed by leaving the tab and
+  // coming back. The conversation hides the tab bar, so a touch on the
+  // Mensagens tab always lands with the list already at its root.
+  it('reloads when the tab already focused is touched again', () => {
+    const app = resident();
+    const rendered = mount(app);
+
+    act(() => {
+      rendered.root.findByType(TabBar).props.onSelect('chat');
+    });
+
+    expect(app.loadChats).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      rendered.root.findByType(TabBar).props.onSelect('chat');
+    });
+
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Chat');
+    expect(app.loadChats).toHaveBeenCalledTimes(2);
+  });
+
+  it('is left alone when another tab is the one touched again', () => {
+    const app = resident();
+    const rendered = mount(app);
+
+    act(() => {
+      rendered.root.findByType(TabBar).props.onSelect('home');
+    });
+
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Home');
+    expect(app.loadChats).not.toHaveBeenCalled();
+  });
 });
 
 describe('the product form cleans itself up on the way out', () => {
