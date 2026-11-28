@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, View } from 'react-native';
+import { Image, View, type ImageSourcePropType } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { radius, toneColor, useTheme, type Tone } from '../theme';
@@ -8,7 +8,8 @@ import { radius, toneColor, useTheme, type Tone } from '../theme';
 export const avatarSize = { avatar: 40, thumb: 46, logo: 52, hero: 82 } as const;
 
 type Props = {
-  uri?: string | null;
+  /** Already resolved by resolveImage: a bundled asset or a remote source. */
+  source?: ImageSourcePropType | null;
   size?: keyof typeof avatarSize | number;
   /** Shown when there is no photo: a tinted block with one icon per category. */
   icon?: React.ComponentProps<typeof Ionicons>['name'];
@@ -18,13 +19,13 @@ type Props = {
 
 // A photo is a place a photo will go, not a display case for pictograms: the
 // placeholder is a tinted block with one icon (DESIGN.md section 6).
-export function Avatar({ uri, size = 'avatar', icon = 'fast-food-outline', shape = 'circle', tone = 'brandSoft' }: Props) {
+export function Avatar({ source, size = 'avatar', icon = 'fast-food-outline', shape = 'circle', tone = 'brandSoft' }: Props) {
   const theme = useTheme();
   const side = typeof size === 'number' ? size : avatarSize[size];
   const corner = shape === 'circle' ? side / 2 : radius.md;
 
-  if (uri) {
-    return <Image source={{ uri }} style={{ width: side, height: side, borderRadius: corner }} />;
+  if (source) {
+    return <Image source={source} style={{ width: side, height: side, borderRadius: corner }} />;
   }
 
   return (

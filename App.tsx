@@ -32,6 +32,7 @@ import {
 } from './src/components';
 import { radius, spacing, touchTarget, useTheme, weight } from './src/theme';
 import { useAppState } from './src/data/useAppState';
+import { resolveImage } from './src/images/catalog';
 import type { Product } from './src/data/types';
 import { currentMonthLabel, dateTime } from './src/lib/format';
 
@@ -265,7 +266,7 @@ export default function App(){
           key={p.id}
           title={p.name}
           subtitle={p.description??undefined}
-          right={<Avatar uri={p.image||null} size="thumb" shape="rounded"/>}
+          right={<Avatar source={resolveImage(p.image)} size="thumb" shape="rounded"/>}
           last={i===storeMenu.length-1}
           accessibilityLabel={`${p.name}, ${formatBRL(p.price)}`}
           onPress={()=>{setSheetQty(1);setSheetItem(p);}}
@@ -299,7 +300,7 @@ export default function App(){
      presentationStyle="pageSheet"
      onRequestClose={()=>setSheetItem(null)}
     >
-     {sheetItem&&
+     {sheetItem&&(()=>{const sheetPhoto=resolveImage(sheetItem.image);return(
       <View style={{flex:1,backgroundColor:t.colors.surface2}}>
        <ScrollView contentContainerStyle={{paddingBottom:spacing.xl}}>
         {/* A foto ocupa o topo inteiro do sheet, sem barra acima dela: é a
@@ -307,8 +308,8 @@ export default function App(){
             `sheet`). O fechar flutua sobre ela, num disco escuro que funciona
             tanto sobre foto clara quanto escura. Sem foto, o mesmo bloco
             tingido das listas. */}
-        {sheetItem.image
-         ? <Image source={{uri:sheetItem.image}} style={{width:'100%',height:270}}/>
+        {sheetPhoto
+         ? <Image source={sheetPhoto} style={{width:'100%',height:270}}/>
          : <View style={{width:'100%',height:270,backgroundColor:t.brandSoft,alignItems:'center',justifyContent:'center'}}>
             <Ionicons name="pricetag" size={52} color={t.brand as string}/>
            </View>
@@ -369,7 +370,7 @@ export default function App(){
         </View>
        </View>
       </View>
-     }
+     );})()}
     </Modal>
 
     {screen==='orders'&&
@@ -397,7 +398,7 @@ export default function App(){
          title={o.product}
          subtitle={o.seller}
          meta={dateTime(o.orderedAt)}
-         left={<Avatar uri={o.image||null} size="thumb" shape="rounded"/>}
+         left={<Avatar source={resolveImage(o.image)} size="thumb" shape="rounded"/>}
          lead="thumb"
          right={<StatusPill status={o.status}/>}
          last={i===orders.length-1}
@@ -469,7 +470,7 @@ export default function App(){
          key={`${p.id}-${i}`}
          title={p.name}
          subtitle={p.seller}
-         left={<Avatar uri={p.image||null} size="thumb" shape="rounded"/>}
+         left={<Avatar source={resolveImage(p.image)} size="thumb" shape="rounded"/>}
          lead="thumb"
          right={<Price value={p.price}/>}
          last={i===cart.length-1}
@@ -756,7 +757,7 @@ export default function App(){
          key={p.id}
          title={p.titulo}
          subtitle={p.descricao??undefined}
-         left={<Avatar uri={p.foto_url} size="thumb" shape="rounded"/>}
+         left={<Avatar source={resolveImage(p.foto_url)} size="thumb" shape="rounded"/>}
          lead="thumb"
          right={<Price value={p.preco}/>}
          last={i===activeSellerProducts.length-1}
@@ -903,7 +904,7 @@ export default function App(){
          title={`Pedido #${sale.pedidoId}`}
          subtitle={sale.produtos}
          meta={`${sale.comprador} • ${new Date(sale.dataPedido).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`}
-         left={<Avatar uri={sale.imagem} size="thumb" shape="rounded"/>}
+         left={<Avatar source={resolveImage(sale.imagem)} size="thumb" shape="rounded"/>}
          lead="thumb"
          right={
           <View style={{alignItems:'flex-end',gap:spacing.xs}}>
@@ -930,7 +931,7 @@ export default function App(){
         title={reviewOrder.seller}
         subtitle={reviewOrder.product}
         meta={`Pedido #${reviewOrder.id} • ${money(reviewOrder.price)}`}
-        left={<Avatar uri={reviewOrder.image||null} size="thumb" shape="rounded"/>}
+        left={<Avatar source={resolveImage(reviewOrder.image)} size="thumb" shape="rounded"/>}
         lead="thumb"
         last
        />
