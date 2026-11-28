@@ -225,6 +225,65 @@ describe('the tree the session decides', () => {
       expect(identityBars()).toBe(1);
     }
   });
+
+  // O carrinho saiu de toda tela que nao e da aba Vitrine (DESIGN.md 12.1,
+  // rodada de 28/11). A asserção e sobre a prop e sobre o que fica desenhado:
+  // bottom-tabs mantem montada a aba ja visitada, entao a barra da vitrine
+  // continua na arvore depois de trocar de aba -- o que nao pode e outra
+  // barra acrescentar um carrinho.
+  describe('o carrinho so existe dentro da aba Vitrine', () => {
+    const bars = (rendered: ReturnType<typeof create>) => rendered.root.findAllByType(AppBar);
+
+    const barOf = (rendered: ReturnType<typeof create>, title: string) =>
+      bars(rendered).find((node) => node.props.back?.title === title);
+
+    const drawnCarts = (rendered: ReturnType<typeof create>) =>
+      rendered.root.findAll(
+        (node) =>
+          // So o no de host: o Pressable composto e a View que ele devolve
+          // carregam o mesmo rotulo, e contar os dois tripliva o botao.
+          typeof node.type === 'string' &&
+          typeof node.props.accessibilityLabel === 'string' &&
+          node.props.accessibilityLabel.startsWith('Abrir o carrinho')
+      ).length;
+
+    it('a vitrine e a loja ficam com ele', () => {
+      const rendered = mount(resident());
+
+      const identity = bars(rendered).find((node) => node.props.back === null);
+      expect(identity?.props.cart).not.toBeNull();
+      expect(drawnCarts(rendered)).toBe(1);
+
+      go('store');
+      expect(barOf(rendered, 'Lojas da vizinhança')?.props.cart).not.toBeNull();
+      expect(drawnCarts(rendered)).toBe(2);
+    });
+
+    it('nenhuma tela das outras tres abas tem', () => {
+      const rendered = mount(resident());
+
+      const telas = [
+        ['review', 'Avaliar pedido'],
+        ['residents', 'Moradores'],
+        ['sellerProfile', 'Perfil do vendedor'],
+        ['sellerDashboard', 'Dashboard de vendas'],
+        ['sellerProductForm', 'Novo produto'],
+        ['conversation', conversa.name],
+      ] as const;
+
+      for (const [screen, title] of telas) {
+        go(screen);
+
+        const bar = barOf(rendered, title);
+
+        expect(bar).toBeDefined();
+        expect(bar!.props.cart).toBeNull();
+      }
+
+      // So a barra da vitrine, que continua montada atras das outras abas.
+      expect(drawnCarts(rendered)).toBe(1);
+    });
+  });
 });
 
 // The two entrance screens draw their own `Back`, and what it does is the

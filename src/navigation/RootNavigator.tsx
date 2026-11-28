@@ -173,25 +173,27 @@ function OnExit({ onExit, children }: { onExit: () => void; children: React.Reac
   return <>{children}</>;
 }
 
-// Every stacked screen wears the same bar: chevron, title and cart. The
-// chevron is the navigator's `goBack`, so that it, the gesture and the Android
-// button all take the same way out.
+// Every stacked screen wears the same bar: chevron, title, and a cart only
+// where the cart belongs. The chevron is the navigator's `goBack`, so that it,
+// the gesture and the Android button all take the same way out.
+//
+// `cart` is nullable and has no default: the Vitrine tab passes one, every
+// other tab passes `null`. A screen added later has to answer the question
+// instead of inheriting an answer (DESIGN.md section 12.1).
 function Stacked({
   title,
   onBack,
-  cartCount,
-  onCart,
+  cart,
   children,
 }: {
   title: string;
   onBack: () => void;
-  cartCount: number;
-  onCart: () => void;
+  cart: { count: number; onPress: () => void } | null;
   children: React.ReactNode;
 }) {
   return (
     <View style={{ flex: 1 }}>
-      <AppBar back={{ title, onPress: onBack }} cart={{ count: cartCount, onPress: onCart }} />
+      <AppBar back={{ title, onPress: onBack }} cart={cart} />
       {children}
     </View>
   );
@@ -304,8 +306,7 @@ function HomeTab({ app, onOpenCart, onPickItem }: TreeProps) {
             <Stacked
               title="Lojas da vizinhança"
               onBack={() => navigation.goBack()}
-              cartCount={app.cart.length}
-              onCart={onOpenCart}
+              cart={{ count: app.cart.length, onPress: onOpenCart }}
             >
               {store ? (
                 <StoreScreen
@@ -323,7 +324,7 @@ function HomeTab({ app, onOpenCart, onPickItem }: TreeProps) {
   );
 }
 
-function OrdersTab({ app, onOpenCart }: TreeProps) {
+function OrdersTab({ app }: { app: AppState }) {
   return (
     <OrdersStack.Navigator screenOptions={HIDDEN_HEADER}>
       {/* "Ver a vitrine" crosses to another tab, which this stack's own
@@ -342,12 +343,7 @@ function OrdersTab({ app, onOpenCart }: TreeProps) {
             app.reviewOrder?.id === route.params?.pedidoId ? app.reviewOrder : null;
 
           return (
-            <Stacked
-              title="Avaliar pedido"
-              onBack={() => navigation.goBack()}
-              cartCount={app.cart.length}
-              onCart={onOpenCart}
-            >
+            <Stacked title="Avaliar pedido" onBack={() => navigation.goBack()} cart={null}>
               {order ? <ReviewScreen app={app} order={order} /> : null}
             </Stacked>
           );
@@ -357,7 +353,7 @@ function OrdersTab({ app, onOpenCart }: TreeProps) {
   );
 }
 
-function ChatTab({ app, onOpenCart }: TreeProps) {
+function ChatTab({ app }: { app: AppState }) {
   return (
     <ChatStack.Navigator screenOptions={HIDDEN_HEADER}>
       {/* The conversation list reloads when it is focused, and the listener
@@ -386,8 +382,7 @@ function ChatTab({ app, onOpenCart }: TreeProps) {
               // too.
               title={chat?.name ?? 'Mensagens'}
               onBack={() => navigation.goBack()}
-              cartCount={app.cart.length}
-              onCart={onOpenCart}
+              cart={null}
             >
               {chat ? <ConversationScreen app={app} /> : null}
             </Stacked>
@@ -398,7 +393,7 @@ function ChatTab({ app, onOpenCart }: TreeProps) {
   );
 }
 
-function ProfileTab({ app, account, onOpenCart }: TreeProps & { account: Account }) {
+function ProfileTab({ app, account }: { app: AppState; account: Account }) {
   return (
     <ProfileStack.Navigator screenOptions={HIDDEN_HEADER}>
       <ProfileStack.Screen name="Profile">
@@ -414,12 +409,7 @@ function ProfileTab({ app, account, onOpenCart }: TreeProps & { account: Account
 
       <ProfileStack.Screen name="Residents">
         {({ navigation }) => (
-          <Stacked
-            title="Moradores"
-            onBack={() => navigation.goBack()}
-            cartCount={app.cart.length}
-            onCart={onOpenCart}
-          >
+          <Stacked title="Moradores" onBack={() => navigation.goBack()} cart={null}>
             <ResidentsScreen app={app} account={account} />
           </Stacked>
         )}
@@ -427,12 +417,7 @@ function ProfileTab({ app, account, onOpenCart }: TreeProps & { account: Account
 
       <ProfileStack.Screen name="SellerProfile">
         {({ navigation }) => (
-          <Stacked
-            title="Perfil do vendedor"
-            onBack={() => navigation.goBack()}
-            cartCount={app.cart.length}
-            onCart={onOpenCart}
-          >
+          <Stacked title="Perfil do vendedor" onBack={() => navigation.goBack()} cart={null}>
             <SellerProfileScreen
               app={app}
               account={account}
@@ -444,12 +429,7 @@ function ProfileTab({ app, account, onOpenCart }: TreeProps & { account: Account
 
       <ProfileStack.Screen name="SellerDashboard">
         {({ navigation }) => (
-          <Stacked
-            title="Dashboard de vendas"
-            onBack={() => navigation.goBack()}
-            cartCount={app.cart.length}
-            onCart={onOpenCart}
-          >
+          <Stacked title="Dashboard de vendas" onBack={() => navigation.goBack()} cart={null}>
             <SellerDashboardScreen app={app} account={account} />
           </Stacked>
         )}
@@ -461,8 +441,7 @@ function ProfileTab({ app, account, onOpenCart }: TreeProps & { account: Account
             <Stacked
               title={app.editingProductId !== null ? 'Editar produto' : 'Novo produto'}
               onBack={() => navigation.goBack()}
-              cartCount={app.cart.length}
-              onCart={onOpenCart}
+              cart={null}
             >
               <SellerProductFormScreen app={app} />
             </Stacked>
@@ -509,23 +488,12 @@ export function RootNavigator({ app, onOpenCart, onPickItem }: TreeProps) {
             {() => <HomeTab app={app} onOpenCart={onOpenCart} onPickItem={onPickItem} />}
           </Tabs.Screen>
 
-          <Tabs.Screen name="orders">
-            {() => <OrdersTab app={app} onOpenCart={onOpenCart} onPickItem={onPickItem} />}
-          </Tabs.Screen>
+          <Tabs.Screen name="orders">{() => <OrdersTab app={app} />}</Tabs.Screen>
 
-          <Tabs.Screen name="chat">
-            {() => <ChatTab app={app} onOpenCart={onOpenCart} onPickItem={onPickItem} />}
-          </Tabs.Screen>
+          <Tabs.Screen name="chat">{() => <ChatTab app={app} />}</Tabs.Screen>
 
           <Tabs.Screen name="profile">
-            {() => (
-              <ProfileTab
-                app={app}
-                account={account}
-                onOpenCart={onOpenCart}
-                onPickItem={onPickItem}
-              />
-            )}
+            {() => <ProfileTab app={app} account={account} />}
           </Tabs.Screen>
         </Tabs.Navigator>
       ) : (
