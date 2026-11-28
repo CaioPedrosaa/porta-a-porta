@@ -72,6 +72,30 @@ export async function seedDatabase(): Promise<void> {
       tipo: 'SINDICO',
       foto: 'loja-davi',
     },
+    // Mais três vendedores, em blocos diferentes dos primeiros: com três lojas
+    // só do Bloco A a vitrine não mostrava que o condomínio tem mais de um
+    // prédio, e a busca por nome tinha pouco o que filtrar.
+    {
+      nome: 'Marina Alves',
+      unidade: 'Bloco B - 204',
+      email: 'marina@email.com',
+      tipo: 'AMBOS',
+      foto: 'loja-pizza',
+    },
+    {
+      nome: 'Thiago Nunes',
+      unidade: 'Bloco B - 302',
+      email: 'thiago@email.com',
+      tipo: 'AMBOS',
+      foto: 'loja-acai',
+    },
+    {
+      nome: 'Helena Prado',
+      unidade: 'Bloco C - 108',
+      email: 'helena@email.com',
+      tipo: 'AMBOS',
+      foto: 'loja-japonesa',
+    },
   ];
 
   for (const morador of moradores) {
