@@ -467,6 +467,10 @@ describe('profile screen renders with an empty AppState', () => {
     expect(sair).toBeDefined();
     expect(sair!.props.variant).toBe('danger');
     expect(sair!.props.wide).toBeFalsy();
+    // Centralizado pelo proprio botao: o `Button` declara alignSelf
+    // 'flex-start' quando nao e `wide`, e alignSelf vence o alignItems do pai
+    // -- com o pai centralizando, ele saia colado na esquerda.
+    expect(sair!.props.style).toMatchObject({ alignSelf: 'center' });
 
     sair!.props.onPress();
     expect(app.confirmSignOut).toHaveBeenCalledTimes(1);

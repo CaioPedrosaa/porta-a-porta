@@ -79,12 +79,16 @@ export function ProfileScreen({app, account, onSellerProfile, onSellerDashboard}
        que é só navegação. */}
    <View style={{flex:1,minHeight:spacing.xl}}/>
 
-   <View style={{alignItems:'center',paddingHorizontal:spacing.lg}}>
+   <View style={{paddingHorizontal:spacing.lg}}>
     <Button
      title="Sair da conta"
      variant="danger"
      icon="log-out-outline"
      accessibilityLabel="Sair da conta"
+     // O `alignSelf` vai no botão, não um `alignItems` no pai: o `Button`
+     // declara o seu próprio (`flex-start` quando não é `wide`), e alignSelf
+     // vence alignItems -- com o pai centralizando, ele continuava à esquerda.
+     style={{alignSelf:'center'}}
      onPress={confirmSignOut}
     />
    </View>
