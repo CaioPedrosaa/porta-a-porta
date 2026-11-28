@@ -74,7 +74,12 @@ const pedido: Order = {
   orderedAt: '2026-11-01T18:00:00.000Z',
 };
 
-const conversa: Chat = { id: 9, pedidoId: 9, name: 'Marta Souza', preview: 'Já saiu', time: '14:05' };
+// The chat's own id is deliberately not the `pedido`'s: every producer of a
+// `Chat` happens to copy `pedidoId` into `id`, so a revalidation written
+// against the wrong field would pass unnoticed. `pedidoId` is the field the
+// messages and the message form go to, so it is the field the route is asked
+// for -- and with two different numbers here, reading `id` instead fails.
+const conversa: Chat = { id: 41, pedidoId: 9, name: 'Marta Souza', preview: 'Já saiu', time: '14:05' };
 
 // Um estado completo de morador confirmado: a loja, o pedido e a conversa
 // precisam existir para que as telas empilhadas que dependem deles rendereizem.
