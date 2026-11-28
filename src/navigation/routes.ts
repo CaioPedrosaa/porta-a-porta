@@ -49,6 +49,9 @@ const TARGETS = {
 
   home: { tab: 'home', route: 'Home' },
   store: { tab: 'home', route: 'Store' },
+  // A revisão é da aba Vitrine porque é de lá que se compra: voltar dela cai
+  // na vitrine ou na loja de onde o carrinho foi montado.
+  checkout: { tab: 'home', route: 'Checkout' },
 
   orders: { tab: 'orders', route: 'Orders' },
   review: { tab: 'orders', route: 'Review' },

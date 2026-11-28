@@ -36,7 +36,7 @@ import { resolveImage } from './src/images/catalog';
 // without leaving where you were (DESIGN.md section 12.7).
 export default function App(){
  const app = useAppState();
- const { booting, cart, add, checkout } = app;
+ const { booting, cart, add } = app;
  const t = useTheme();
  const [cartOpen,setCartOpen] = React.useState(false);
  const [sheetItem,setSheetItem] = React.useState<Product|null>(null);
@@ -202,7 +202,13 @@ export default function App(){
          <Price value={cart.reduce((a,p)=>a+p.price,0)} size="total"/>
         </View>
 
-        <Button title="Finalizar pedido" wide onPress={()=>{setCartOpen(false);checkout();}}/>
+        {/* O sheet não finaliza mais nada: ele leva para a revisão, que é
+            onde o pedido é confirmado (DESIGN.md 12.8). */}
+        <Button
+         title="Revisar pedido"
+         wide
+         onPress={()=>{setCartOpen(false);navigateToScreen('checkout');}}
+        />
        </View>
       }
      </ScrollView>

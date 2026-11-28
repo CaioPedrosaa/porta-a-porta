@@ -22,6 +22,7 @@ import { toneColor, useTheme, type Theme } from '../theme';
 import {
   ChatScreen,
   ConversationScreen,
+  CheckoutScreen,
   HomeScreen,
   InviteScreen,
   LoginScreen,
@@ -69,6 +70,7 @@ type AuthParamList = {
 type HomeParamList = {
   Home: undefined;
   Store: ScreenParams['store'];
+  Checkout: undefined;
 };
 
 type OrdersParamList = {
@@ -319,6 +321,17 @@ function HomeTab({ app, onOpenCart, onPickItem }: TreeProps) {
             </Stacked>
           );
         }}
+      </HomeStack.Screen>
+
+      {/* A revisão do pedido. Sem carrinho na barra de propósito: a tela já é
+          o carrinho, e um botão que abrisse o sheet por cima dela seria uma
+          volta para trás disfarçada de atalho. */}
+      <HomeStack.Screen name="Checkout">
+        {({ navigation }) => (
+          <Stacked title="Revisar pedido" onBack={() => navigation.goBack()} cart={null}>
+            <CheckoutScreen app={app} onShowcase={() => navigation.popTo('Home')} />
+          </Stacked>
+        )}
       </HomeStack.Screen>
     </HomeStack.Navigator>
   );

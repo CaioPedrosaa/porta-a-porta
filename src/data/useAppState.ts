@@ -767,6 +767,11 @@ export function useAppState() {
       await loadChats(session);
 
       setCart([]);
+
+      // A pilha da Vitrine volta para a raiz antes de a pessoa sair dela: a
+      // tela de revisão fica embaixo, e sem este passo tocar a aba Vitrine
+      // depois do pedido cairia de volta nela, agora com o carrinho vazio.
+      navigateToScreen('home');
       navigateToScreen('orders');
 
       Alert.alert('Pedido realizado', `Pedido #${pedidoId} salvo no banco.`);

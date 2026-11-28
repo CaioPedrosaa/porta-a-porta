@@ -289,6 +289,51 @@ describe('the tree the session decides', () => {
 // The two entrance screens draw their own `Back`, and what it does is the
 // stack's `goBack`: the invite was opened from the login and the signup from
 // the invite, so unwinding is the same way out the Android button takes.
+// A revisão do pedido é rota, não um segundo passo do sheet: ela empilha na
+// aba Vitrine, tem seta de voltar e fica embaixo até o pedido ser confirmado.
+describe('a revisão do pedido', () => {
+  const carrinho = [
+    { id: 1, seller: 'Caio Matos', sellerId: 3, name: 'Coxinha de frango (6un)', price: 24, image: '' },
+  ];
+
+  it('empilha na aba Vitrine, com a volta e sem carrinho na barra', () => {
+    const rendered = mount(resident({ cart: carrinho }));
+
+    go('checkout');
+
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Checkout');
+    expect(stackOf('home')).toEqual(['Home', 'Checkout']);
+    expect(backTitle(rendered)).toBe('Revisar pedido');
+
+    // A tela já é o carrinho: um botão de carrinho aqui abriria o sheet por
+    // cima dela.
+    const bar = rendered.root
+      .findAllByType(AppBar)
+      .find((node) => node.props.back?.title === 'Revisar pedido');
+
+    expect(bar?.props.cart).toBeNull();
+  });
+
+  it('sai da pilha quando o pedido é confirmado', () => {
+    const app = resident({ cart: carrinho });
+
+    mount(app);
+    go('checkout');
+    expect(stackOf('home')).toEqual(['Home', 'Checkout']);
+
+    // O que `checkout` faz no fim: volta a pilha da Vitrine para a raiz e
+    // muda de aba. Sem o primeiro passo, voltar para a Vitrine cairia na
+    // revisão de um carrinho que já não existe.
+    act(() => {
+      navigateToScreen('home');
+      navigateToScreen('orders');
+    });
+
+    expect(stackOf('home')).toEqual(['Home']);
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Orders');
+  });
+});
+
 describe('the authentication stack unwinds through its own back arrow', () => {
   /** The arrow of the screen on top, which is the last one in the tree. */
   function pressTopBack(rendered: ReturnType<typeof create>): void {

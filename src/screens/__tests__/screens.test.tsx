@@ -14,7 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { ChatScreen, ConversationScreen, HomeScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, StoreScreen, WaitingScreen } from '..';
+import { ChatScreen, CheckoutScreen, ConversationScreen, HomeScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, StoreScreen, WaitingScreen } from '..';
 import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
@@ -219,6 +219,79 @@ describe('orders screen renders with an empty AppState', () => {
     );
     emptyTree.root.findByType(Button).props.onPress();
     expect(onShowcase).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('checkout screen', () => {
+  const item = (id: number, name: string, seller: string, price: number) => ({
+    id,
+    seller,
+    sellerId: id,
+    name,
+    price,
+    image: '',
+  });
+
+  it('lista o que vai ser pedido, soma o total e confirma', () => {
+    const app = makeAppState({
+      cart: [
+        item(1, 'Coxinha de frango (6un)', 'Caio Matos', 24),
+        item(2, 'Pizza calabresa', 'Marina Alves', 46.5),
+      ],
+    });
+
+    const tree = render(<CheckoutScreen app={app} onShowcase={jest.fn()} />);
+    const linhas = texts(tree);
+
+    expect(linhas).toEqual(
+      expect.arrayContaining([
+        '2 itens',
+        'Coxinha de frango (6un)',
+        'Caio Matos',
+        'Pizza calabresa',
+        'Marina Alves',
+        'Total',
+        'Confirmar pedido',
+      ]),
+    );
+
+    // Dois vendedores no carrinho, e a tela diz isso em vez de nomear um só.
+    expect(linhas.some((linha) => linha.includes('2 vizinhos'))).toBe(true);
+    // O total é a soma, formatada em real.
+    expect(linhas.some((linha) => linha.includes('70,50'))).toBe(true);
+
+    // Nada foi pedido só por abrir a tela.
+    expect(app.checkout).not.toHaveBeenCalled();
+
+    tree.root
+      .findAllByType(Button)
+      .find((botao) => botao.props.title === 'Confirmar pedido')!
+      .props.onPress();
+
+    expect(app.checkout).toHaveBeenCalledTimes(1);
+  });
+
+  it('com um vendedor só, nomeia o vizinho', () => {
+    const app = makeAppState({ cart: [item(1, 'Gyoza (6un)', 'Helena Prado', 28)] });
+    const linhas = texts(render(<CheckoutScreen app={app} onShowcase={jest.fn()} />));
+
+    expect(linhas).toEqual(expect.arrayContaining(['1 item']));
+    expect(linhas.some((linha) => linha.includes('com Helena Prado'))).toBe(true);
+  });
+
+  it('com o carrinho vazio nao oferece confirmar, oferece a vitrine', () => {
+    const onShowcase = jest.fn();
+    const app = makeAppState();
+    const tree = render(<CheckoutScreen app={app} onShowcase={onShowcase} />);
+
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Não há nada para revisar']));
+    expect(
+      tree.root.findAllByType(Button).some((botao) => botao.props.title === 'Confirmar pedido'),
+    ).toBe(false);
+
+    tree.root.findByType(Button).props.onPress();
+    expect(onShowcase).toHaveBeenCalledTimes(1);
+    expect(app.checkout).not.toHaveBeenCalled();
   });
 });
 
