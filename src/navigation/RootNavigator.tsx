@@ -191,7 +191,7 @@ function Stacked({
 }) {
   return (
     <View style={{ flex: 1 }}>
-      <AppBar back={{ title, onPress: onBack }} cartCount={cartCount} onCart={onCart} />
+      <AppBar back={{ title, onPress: onBack }} cart={{ count: cartCount, onPress: onCart }} />
       {children}
     </View>
   );
@@ -274,7 +274,7 @@ function HomeTab({ app, onOpenCart, onPickItem }: TreeProps) {
       <HomeStack.Screen name="Home">
         {() => (
           <View style={{ flex: 1 }}>
-            <AppBar back={null} cartCount={app.cart.length} onCart={onOpenCart} />
+            <AppBar back={null} cart={{ count: app.cart.length, onPress: onOpenCart }} />
             <HomeScreen app={app} />
           </View>
         )}

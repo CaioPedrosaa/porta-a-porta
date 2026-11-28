@@ -16,6 +16,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
 import useColorScheme from 'react-native/Libraries/Utilities/useColorScheme';
 
 import {
+  AppBar,
   Avatar,
   Button,
   EmptyState,
@@ -225,5 +226,26 @@ describe('Componentes compartilhados', () => {
     expect(cart.props.accessibilityState).toMatchObject({ selected: false });
     // No escuro a marca e a clara do par, nao a mesma.
     expect(texts(tree)).toContain(brand.dark.brand);
+  });
+  it('10. AppBar so desenha o carrinho quando recebe um, e conta o plural', () => {
+    const empty = render(<AppBar back={null} cart={null} />);
+    expect(empty.root.findAllByProps({ accessibilityLabel: 'Abrir o carrinho, vazio' })).toHaveLength(0);
+    expect(texts(empty)).toContain('Porta a Porta');
+
+    const one = render(<AppBar back={null} cart={{ count: 1, onPress: () => {} }} />);
+    expect(one.root.findAllByProps({ accessibilityLabel: 'Abrir o carrinho, 1 item' }).length).toBeGreaterThan(0);
+
+    let opened = 0;
+    const two = render(
+      <AppBar back={{ title: 'Lojas da vizinhanca', onPress: () => {} }} cart={{ count: 2, onPress: () => (opened += 1) }} />
+    );
+    const button = two.root.findAllByProps({ accessibilityLabel: 'Abrir o carrinho, 2 itens' })[0];
+    act(() => button.props.onPress());
+    expect(opened).toBe(1);
+
+    // A seta de voltar nao depende do carrinho: a barra sem carrinho ainda sai.
+    const back = render(<AppBar back={{ title: 'Avaliar pedido', onPress: () => {} }} cart={null} />);
+    expect(back.root.findAllByProps({ accessibilityLabel: 'Voltar' }).length).toBeGreaterThan(0);
+    expect(back.root.findAllByProps({ accessibilityLabel: 'Abrir o carrinho, vazio' })).toHaveLength(0);
   });
 });
