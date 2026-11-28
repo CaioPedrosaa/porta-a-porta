@@ -366,8 +366,10 @@ describe('checkout screen', () => {
       ]),
     );
 
-    // Dois vendedores no carrinho, e a tela diz isso em vez de nomear um só.
-    expect(linhas.some((linha) => linha.includes('2 vizinhos'))).toBe(true);
+    // Dois vendedores no carrinho: a tela nomeia os dois.
+    expect(
+      linhas.some((linha) => linha.includes('Caio Matos') && linha.includes('Marina Alves')),
+    ).toBe(true);
     // O total é a soma, formatada em real.
     expect(linhas.some((linha) => linha.includes('70,50'))).toBe(true);
 
@@ -390,7 +392,7 @@ describe('checkout screen', () => {
     const linhas = texts(render(<CheckoutScreen app={app} onShowcase={jest.fn()} />));
 
     expect(linhas).toEqual(expect.arrayContaining(['1 item']));
-    expect(linhas.some((linha) => linha.includes('com Helena Prado'))).toBe(true);
+    expect(linhas.some((linha) => linha.includes('quem preparou: Helena Prado'))).toBe(true);
   });
 
   it('com o carrinho vazio nao oferece confirmar, oferece a vitrine', () => {

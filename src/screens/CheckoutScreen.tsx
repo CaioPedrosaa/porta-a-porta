@@ -65,10 +65,13 @@ export function CheckoutScreen({app, onShowcase}:{app:AppState; onShowcase:()=>v
     <SectionHeader title="Como fica combinado"/>
 
     <View style={{paddingHorizontal:spacing.lg,gap:spacing.xs}}>
+     {/* O nome vem depois dos dois-pontos, e não dentro da frase: o vendedor
+         tanto pode ser uma pessoa ("Caio Matos") quanto uma loja ("Loja de
+         Caio Matos"), e "combinar com Loja de Caio Matos" sai sem artigo. */}
      <Text role="body">
       {vendedores.length===1
-       ? `Você vai combinar a entrega com ${vendedores[0]} pelo chat.`
-       : `Você vai combinar a entrega com ${vendedores.length} vizinhos pelo chat.`}
+       ? `Você combina a entrega pelo chat com quem preparou: ${vendedores[0]}.`
+       : `Você combina a entrega pelo chat com cada vizinho: ${vendedores.join(', ')}.`}
      </Text>
      <Text role="body">O pagamento é combinado na entrega — o app não cobra nada.</Text>
     </View>
