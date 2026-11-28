@@ -1,23 +1,39 @@
-import {
-  CommonActions,
-  createNavigationContainerRef,
-  type ParamListBase,
-} from '@react-navigation/native';
+import { CommonActions, createNavigationContainerRef } from '@react-navigation/native';
 
 import type { Screen } from '../data/types';
 
 /** As quatro abas, pelas chaves que a `TabBar` já usava. */
 export type TabKey = 'home' | 'orders' | 'chat' | 'profile';
 
+// What the container itself holds: the four tabs, or -- when there is no
+// session -- the three screens of the authentication stack. The two trees never
+// exist at the same time, so one list covers both. The nested params are left
+// as `object` because the tab's own stack is who reads them; the names of the
+// routes inside each tab live in `RootNavigator`, and `TARGETS` below is what
+// keeps this module honest about them.
+type RootParamList = {
+  Login: undefined;
+  Invite: undefined;
+  Signup: undefined;
+  home: object | undefined;
+  orders: object | undefined;
+  chat: object | undefined;
+  profile: object | undefined;
+};
+
 // The navigation decision still lives with the data: `useAppState` loads a
 // store and opens it in the same function, and splitting that apart is a
 // separate job from putting the navigator in. So the hook calls
 // `navigateToScreen` and this ref is who answers -- the screens stay free of
 // `useNavigation`, which is what lets their tests run without a provider.
-// `ParamListBase` and not a param list of our own: this one ref serves the two
-// trees that never exist at the same time, the authentication stack and the
-// tabs, and the route names are checked by `TARGETS` below.
-export const navigationRef = createNavigationContainerRef<ParamListBase>();
+//
+// The list is `RootParamList` and not `ParamListBase`: with the base, every
+// string was a route name, so `navigationRef.navigate('Store')` compiled and
+// landed on the route with no param at all. It does not compile any more.
+// `navigate('home', { screen: 'Store' })` still does -- the nested param is not
+// checked here -- which is why the three routes that take a param read it with
+// `?.`.
+export const navigationRef = createNavigationContainerRef<RootParamList>();
 
 // Which route each key of the old `Screen` union means now. A key with a tab
 // is nested: the tab is focused first and its stack navigates inside.

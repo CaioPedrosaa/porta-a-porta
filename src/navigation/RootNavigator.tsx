@@ -262,8 +262,14 @@ function HomeTab({ app, onOpenCart, onPickItem }: TreeProps) {
           // its way, and whenever a stale store is left behind -- and drawing
           // the wrong neighbour's menu is worse than drawing nothing, because
           // the prices and the item sheet would be somebody else's.
+          // `route.params` is read with `?.` because the route can be reached
+          // without one: the container's ref is typed as `ParamListBase`, so a
+          // `navigate('Store')` from anywhere compiles. Reading a missing param
+          // as a plain property throws in render, and a throw in render takes
+          // the whole container down -- not one screen. An absent param lands
+          // on the same "no payload" path a mismatched one does.
           const store =
-            app.selectedStore?.id === route.params.lojaId ? app.selectedStore : null;
+            app.selectedStore?.id === route.params?.lojaId ? app.selectedStore : null;
 
           return (
             <Stacked
@@ -304,7 +310,7 @@ function OrdersTab({ app, onOpenCart }: TreeProps) {
           // the route names, never to the one left in the state. Sending a
           // rating against another neighbour's order is not recoverable.
           const order =
-            app.reviewOrder?.id === route.params.pedidoId ? app.reviewOrder : null;
+            app.reviewOrder?.id === route.params?.pedidoId ? app.reviewOrder : null;
 
           return (
             <Stacked
@@ -340,7 +346,7 @@ function ChatTab({ app, onOpenCart }: TreeProps) {
           // conversation under another one's name and send the next message to
           // the wrong order. The title comes from the revalidated chat too.
           const chat =
-            app.selectedChat?.pedidoId === route.params.pedidoId ? app.selectedChat : null;
+            app.selectedChat?.pedidoId === route.params?.pedidoId ? app.selectedChat : null;
 
           return (
             <Stacked

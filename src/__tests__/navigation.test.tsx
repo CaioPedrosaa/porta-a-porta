@@ -18,7 +18,7 @@ jest.mock('react-native-safe-area-context', () =>
 );
 
 import useColorScheme from 'react-native/Libraries/Utilities/useColorScheme';
-import { NavigationContainer } from '@react-navigation/native';
+import { CommonActions, NavigationContainer } from '@react-navigation/native';
 
 import { AppBar, ListRow, TabBar, Text } from '../components';
 import type { Chat, Order, Store } from '../data/types';
@@ -751,6 +751,46 @@ describe('a stacked route revalidates its payload against its param', () => {
 
     expect(rendered.root.findAllByType(ReviewScreen)).toHaveLength(1);
   });
+
+  // `navigateToScreen` will not let a param be omitted, but the container's ref
+  // is exported as `ParamListBase`, so `navigationRef.navigate('Store')`
+  // compiles from anywhere -- and reading `route.params.lojaId` off nothing
+  // throws during render, which unmounts the whole container and not just the
+  // screen. The param-less navigation is dispatched here the way a caller that
+  // skipped the helper would reach it.
+  function goWithoutParams(tab: TabKey, route: string): void {
+    act(() => {
+      navigationRef.dispatch(
+        CommonActions.navigate(tab, { screen: route, initial: false, pop: true })
+      );
+    });
+  }
+
+  const paramless: [TabKey, string, string, React.ElementType][] = [
+    ['home', 'Store', 'Home', StoreScreen],
+    ['orders', 'Review', 'Orders', ReviewScreen],
+    ['chat', 'Conversation', 'Chat', ConversationScreen],
+  ];
+
+  it.each(paramless)(
+    '%s/%s survives a navigation with no param at all',
+    (tab, route, root, Screen) => {
+      const rendered = mount(resident());
+
+      goWithoutParams(tab, route);
+
+      // The container is still alive -- a throw in render would have left the
+      // tree empty and the ref not ready.
+      expect(navigationRef.isReady()).toBe(true);
+      expect(navigationRef.getCurrentRoute()?.name).toBe(route);
+      expect(backTitle(rendered)).toBeDefined();
+      expect(rendered.root.findAllByType(Screen)).toHaveLength(0);
+
+      pressBack(rendered);
+
+      expect(navigationRef.getCurrentRoute()?.name).toBe(root);
+    }
+  );
 
   it('the conversation ignores a chat the route did not ask for, title included', () => {
     const rendered = mount(resident());
