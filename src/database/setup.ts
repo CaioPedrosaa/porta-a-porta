@@ -349,4 +349,81 @@ export async function seedDatabase(): Promise<void> {
       produto.titulo
     );
   }
+
+  // Um pedido já finalizado por morador. Sem isto um banco novo não tem pedido
+  // nenhum, e a tela de avaliação fica sem porta: "Avaliar" só aparece em
+  // pedido FINALIZADO (`OrdersScreen`), e o comprador não pode levar o próprio
+  // pedido até lá -- quem avança o status é o vendedor, de outra conta. Era
+  // por isso que a tela existia, passava nos testes e ninguém conseguia ver.
+  //
+  // Cada morador compra de um vizinho diferente, então qualquer conta de
+  // demonstração abre o app com um pedido para avaliar e, do outro lado, com
+  // uma venda no painel.
+  const pedidosDemo = [
+    { comprador: 'roberta@email.com', vendedor: 'caio@email.com', titulo: 'Coxinha de frango (6un)', quantidade: 2 },
+    { comprador: 'caio@email.com', vendedor: 'marina@email.com', titulo: 'Pizza calabresa', quantidade: 1 },
+    { comprador: 'marina@email.com', vendedor: 'thiago@email.com', titulo: 'Açaí 500ml com granola', quantidade: 1 },
+    { comprador: 'thiago@email.com', vendedor: 'helena@email.com', titulo: 'Gyoza (6un)', quantidade: 2 },
+    { comprador: 'helena@email.com', vendedor: 'roberta@email.com', titulo: 'Bolo de Chocolate', quantidade: 1 },
+    { comprador: 'davi@email.com', vendedor: 'roberta@email.com', titulo: 'Suco Natural 1L', quantidade: 1 },
+  ];
+
+  for (const [posicao, demo] of pedidosDemo.entries()) {
+    const comprador = await database.getFirstAsync<{ id: number }>(
+      `SELECT id FROM usuario WHERE email = ?`,
+      demo.comprador
+    );
+
+    const vendedorId = vendedores.get(demo.vendedor);
+
+    if (!comprador || vendedorId === undefined) continue;
+
+    const item = await database.getFirstAsync<{ id: number; preco: number }>(
+      `SELECT id, preco FROM produto
+        WHERE vendedor_id = ? AND titulo = ?`,
+      vendedorId,
+      demo.titulo
+    );
+
+    if (!item) continue;
+
+    // A chave natural deste pedido é o par comprador + produto: é o que
+    // permite o mesmo WHERE NOT EXISTS dos outros inserts, num par de tabelas
+    // que não tem coluna única própria. Pedido que o morador tenha feito à mão
+    // com esse mesmo item também conta, e aí o seed não entra -- o que se quer
+    // é que exista um, não que exista o nosso.
+    const pedido = await database.runAsync(
+      `INSERT INTO pedido
+        (condominio_id, comprador_id, janela_horario, status_entrega, data_pedido)
+       SELECT ?, ?, 'A combinar', 'FINALIZADO', ?
+       WHERE NOT EXISTS (
+         SELECT 1 FROM pedido
+         INNER JOIN item_pedido ON item_pedido.pedido_id = pedido.id
+         WHERE pedido.comprador_id = ? AND item_pedido.produto_id = ?
+       )`,
+      condominio.id,
+      comprador.id,
+      new Date(Date.now() - (posicao + 1) * 24 * 60 * 60 * 1000).toISOString(),
+      comprador.id,
+      item.id
+    );
+
+    if (!pedido.changes) continue;
+
+    await database.runAsync(
+      `INSERT INTO item_pedido
+        (pedido_id, produto_id, quantidade, preco_unitario)
+       SELECT ?, ?, ?, ?
+       WHERE NOT EXISTS (
+         SELECT 1 FROM item_pedido
+         WHERE pedido_id = ? AND produto_id = ?
+       )`,
+      pedido.lastInsertRowId,
+      item.id,
+      demo.quantidade,
+      item.preco,
+      pedido.lastInsertRowId,
+      item.id
+    );
+  }
 }
