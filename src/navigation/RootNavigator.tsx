@@ -220,7 +220,17 @@ function AppTabBar({ state, navigation }: BottomTabBarProps) {
         if (event.defaultPrevented) return;
 
         if (route.key === focused.key) {
-          navigation.dispatch({ ...StackActions.popToTop(), target: route.state?.key });
+          // `popToTop` is aimed at the tab's own stack, by key. The key is
+          // missing until that stack has rendered once, and an action with no
+          // target bubbles with nobody to handle it -- a no-op that looks like
+          // a dispatch. A stack with no state yet has not left its initial
+          // route, so there is nothing to pop: skip it and say so.
+          const stack = route.state?.key;
+
+          if (stack) {
+            navigation.dispatch({ ...StackActions.popToTop(), target: stack });
+          }
+
           return;
         }
 
