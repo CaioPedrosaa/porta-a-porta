@@ -5,8 +5,10 @@ import { Avatar, EmptyState, Field, List, ListRow, Rating, SectionHeader } from 
 import type { AppState } from '../data/useAppState';
 import { spacing } from '../theme';
 
-// Rendered inside the App's visibility wrapper, which keeps it mounted while a
-// store is open so the list comes back where it was (plano-p2.md item 10).
+// The root of the Vitrine tab's stack. Opening a store pushes on top of it, and
+// the native stack keeps this screen mounted, so the list comes back where it
+// was (plano-p2.md item 10) -- which is what the old visibility wrapper in
+// App.tsx imitated by hand.
 export function HomeScreen({app}:{app:AppState}){
  const {search, setSearch, filteredStores, openStore} = app;
 

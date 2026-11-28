@@ -1,4 +1,8 @@
-import { CommonActions, createNavigationContainerRef } from '@react-navigation/native';
+import {
+  CommonActions,
+  createNavigationContainerRef,
+  type ParamListBase,
+} from '@react-navigation/native';
 
 import type { Screen } from '../data/types';
 
@@ -10,7 +14,10 @@ export type TabKey = 'home' | 'orders' | 'chat' | 'profile';
 // separate job from putting the navigator in. So the hook keeps saying
 // `setScreen('store')` and this ref is who answers -- the screens stay free of
 // `useNavigation`, which is what lets their tests run without a provider.
-export const navigationRef = createNavigationContainerRef();
+// `ParamListBase` and not a param list of our own: this one ref serves the two
+// trees that never exist at the same time, the authentication stack and the
+// tabs, and the route names are checked by `TARGETS` below.
+export const navigationRef = createNavigationContainerRef<ParamListBase>();
 
 // Which route each key of the old `Screen` union means now. A key with a tab
 // is nested: the tab is focused first and its stack navigates inside.
@@ -42,17 +49,20 @@ const TARGETS: Partial<Record<Screen, Target>> = {
 
 // The action is dispatched instead of calling the typed `navigate` helper: one
 // ref serves two trees (the authentication stack and the tabs), and the action
-// object is the only form that does not need a param list covering both.
+// is the only form that does not need a param list covering both.
+//
+// `initial: false` is what makes the back arrow have somewhere to go. Without
+// it, a nested navigate leaves the tab's stack holding the target alone, and
+// going back from the dashboard would leave the Perfil tab altogether instead
+// of landing on the profile.
 export function navigateToScreen(screen: Screen): void {
   const target = TARGETS[screen];
 
   if (!target || !navigationRef.isReady()) return;
 
   navigationRef.dispatch(
-    CommonActions.navigate(
-      'tab' in target
-        ? { name: target.tab, params: { screen: target.route } }
-        : { name: target.route }
-    )
+    'tab' in target
+      ? CommonActions.navigate(target.tab, { screen: target.route, initial: false })
+      : CommonActions.navigate(target.route)
   );
 }

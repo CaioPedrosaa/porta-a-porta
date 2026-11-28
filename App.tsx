@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, SafeAreaView, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque';
 import {
@@ -18,68 +19,26 @@ import {
   List,
   ListRow,
   Price,
-  TabBar,
   Text,
   formatBRL,
   hairlineWidth,
-  type Tab,
 } from './src/components';
-import { radius, spacing, touchTarget, useTheme, weight } from './src/theme';
+import { radius, spacing, touchTarget, useTheme } from './src/theme';
 import { useAppState } from './src/data/useAppState';
-import { ChatScreen, ConversationScreen, HomeScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, StoreScreen, WaitingScreen } from './src/screens';
+import { RootNavigator } from './src/navigation';
 import type { Product } from './src/data/types';
 
-// Quatro abas fixas, e o carrinho não é uma delas: ele é um destino momentâneo
-// -- você entra, confere e sai -- então vive no header como sheet, e a aba que
-// sobra fica com Mensagens, que é um lugar onde se volta (DESIGN.md seção 5).
-const TABS: Tab<'home' | 'orders' | 'chat' | 'profile'>[] = [
-  { key: 'home', icon: 'storefront-outline', label: 'Vitrine' },
-  { key: 'orders', icon: 'receipt-outline', label: 'Pedidos' },
-  { key: 'chat', icon: 'chatbubble-ellipses-outline', label: 'Mensagens' },
-  { key: 'profile', icon: 'person-outline', label: 'Perfil' },
-];
-
+// Só a view, e cada vez menos: quem decide para onde se vai é o navegador em
+// `src/navigation/`, e o que o app sabe vive em `useAppState`. O que sobra aqui
+// são os dois sheets -- o do item e o do carrinho -- porque sheet não é rota:
+// você entra, confere e sai sem sair de onde estava (DESIGN.md seção 12.7).
 export default function App(){
  const app = useAppState();
- const {
-  booting, account,
-  screen, setScreen, cart,
-  selectedStore, closeStore,
-  setProductTitle, setProductDescription, setProductPrice, setProductImage,
-  editingProductId, setEditingProductId,
-  selectedChat, reviewOrder,
-  openChats,
-  add, checkout,
- } = app;
+ const { booting, cart, setScreen, add, checkout } = app;
  const t = useTheme();
  const [cartOpen,setCartOpen] = React.useState(false);
  const [sheetItem,setSheetItem] = React.useState<Product|null>(null);
  const [sheetQty,setSheetQty] = React.useState(1);
-
- // Por onde se volta, por tela. `null` é uma raiz de aba, e raiz não tem volta:
- // é isso que decide se o header mostra a identidade do condomínio ou a seta.
- const back =
-  screen==='store' ? {title:'Lojas da vizinhança',onPress:closeStore}
-  : screen==='residents' ? {title:'Moradores',onPress:()=>setScreen('profile')}
-  : screen==='sellerProfile' ? {title:'Perfil do vendedor',onPress:()=>setScreen('profile')}
-  : screen==='review' ? {title:'Avaliar pedido',onPress:()=>setScreen('orders')}
-  : screen==='conversation'&&selectedChat ? {title:selectedChat.name,onPress:openChats}
-  : screen==='sellerProductForm' ? {
-     title:editingProductId!==null?'Editar produto':'Novo produto',
-     onPress:()=>{
-      setScreen('sellerProfile');
-      setProductTitle('');
-      setProductDescription('');
-      setProductPrice('');
-      setProductImage('');
-      setEditingProductId(null);
-     },
-    }
-  : screen==='sellerDashboard' ? {
-     title:'Dashboard de vendas',
-     onPress:()=>setScreen('profile'),
-    }
-  : null;
 
  const [fontsReady] = useFonts({
   BricolageGrotesque_600SemiBold,
@@ -90,9 +49,6 @@ export default function App(){
   Inter_700Bold,
  });
 
- // The session decides which app exists. Nobody reaches the showcase without
- // one, and whoever the síndico has not confirmed yet reaches the waiting
- // screen and nothing else (P1 items 4.2 and 4.5).
  // Nothing with a glyph in it may be drawn before the families are registered.
  // Every role in the type scale names one, and text measured against a family
  // the system does not have yet keeps the fallback's advance widths: the string
@@ -103,50 +59,15 @@ export default function App(){
  if (!fontsReady) return <Booting silent/>;
  if (booting) return <Booting/>;
 
- if (!account) return (
-  <SafeAreaView style={{flex:1,backgroundColor:t.colors.surface2}}>
-   {screen==='invite' ? <InviteScreen app={app}/>
-    : screen==='signup' ? <SignupScreen app={app}/>
-    : <LoginScreen app={app}/>}
-  </SafeAreaView>
- );
-
- if (account.status!=='CONFIRMADO') return (
-  <SafeAreaView style={{flex:1,backgroundColor:t.colors.surface2}}>
-   <WaitingScreen app={app}/>
-  </SafeAreaView>
- );
-
  return (
-  <SafeAreaView style={{flex:1,backgroundColor:t.colors.surface2}}>
-   <View style={{flex:1}}>
+  <SafeAreaProvider>
+   <SafeAreaView style={{flex:1,backgroundColor:t.colors.surface2}}>
 
-    {/* O header existe na vitrine, que precisa do carrinho à mão, e em toda
-        tela em que se entrou, que precisa da volta. Nas outras abas o título
-        da própria tela já diz onde você está, e uma barra repetindo isso só
-        rouba altura. */}
-    {(screen==='home'||back)&&
-     <AppBar back={back} cartCount={cart.length} onCart={()=>setCartOpen(true)}/>
-    }
-
-    {/* The showcase and the store stay mounted together, and the one behind
-        goes away with `display:'none'` instead of unmounting: an unmounted
-        ScrollView comes back at the top, and coming back from a store has to
-        return the list where it was (plano-p2.md item 10). */}
-    {(screen==='home'||screen==='store')&&
-     <View style={{flex:1,display:screen==='home'?'flex':'none'}}>
-      <HomeScreen app={app}/>
-     </View>
-    }
-
-    {screen==='store'&&selectedStore&&
-     <StoreScreen
-      app={app}
-      store={selectedStore}
-      onPickItem={(p)=>{setSheetQty(1);setSheetItem(p);}}
-      onOpenCart={()=>setCartOpen(true)}
-     />
-    }
+    <RootNavigator
+     app={app}
+     onOpenCart={()=>setCartOpen(true)}
+     onPickItem={(p)=>{setSheetQty(1);setSheetItem(p);}}
+    />
 
     {/* Sheet do item: a única porta de entrada do carrinho (DESIGN.md seção 5). */}
     <Modal
@@ -228,8 +149,6 @@ export default function App(){
      }
     </Modal>
 
-    {screen==='orders'&&<OrdersScreen app={app}/>}
-
     <Modal
      visible={cartOpen}
      animationType="slide"
@@ -288,102 +207,10 @@ export default function App(){
      </SafeAreaView>
     </Modal>
 
-    {screen==='profile'&&<ProfileScreen app={app} account={account}/>}
-
-    {screen==='residents'&&<ResidentsScreen app={app} account={account}/>}
-
-    {screen==='sellerProfile'&&<SellerProfileScreen app={app} account={account}/>}
-
-    {screen==='sellerProductForm'&&<SellerProductFormScreen app={app}/>}
-
-    {screen==='sellerDashboard'&&<SellerDashboardScreen app={app} account={account}/>}
-
-    {screen==='review'&&reviewOrder&&<ReviewScreen app={app} order={reviewOrder}/>}
-
-    {screen==='chat'&&<ChatScreen app={app}/>}
-
-    {screen==='conversation'&&selectedChat&&<ConversationScreen app={app}/>}
-
-   {screen !== 'conversation' && (
-    <TabBar
-     tabs={TABS}
-     active={
-      screen==='profile'||screen==='sellerProfile'||screen==='sellerDashboard'||screen==='sellerProductForm'||screen==='residents'
-       ? 'profile'
-       : screen==='store'
-       ? 'home'
-       : screen==='home'||screen==='orders'||screen==='chat'
-       ? screen
-       : null
-     }
-     onSelect={setScreen}
-    />
-   )}
-
-   </View>
-  </SafeAreaView>
+   </SafeAreaView>
+  </SafeAreaProvider>
  )
 }
-
-// O único header do app. Numa raiz de aba ele diz onde você está; em qualquer
-// tela em que você entrou, a identidade dá lugar à volta. O carrinho fica à
-// direita nos dois casos, porque é alcançável de qualquer lugar.
-function AppBar({
- back,
- cartCount,
- onCart,
-}:{
- back:{title:string;onPress:()=>void}|null;
- cartCount:number;
- onCart:()=>void;
-}){
- const t = useTheme();
-
- return (
-  <View style={{height:64,paddingHorizontal:back?spacing.sm:spacing.lg,flexDirection:'row',alignItems:'center',gap:spacing.xs}}>
-   {back
-    ? <>
-       <Pressable
-        onPress={back.onPress}
-        accessibilityRole="button"
-        accessibilityLabel="Voltar"
-        style={({pressed})=>({width:touchTarget,height:touchTarget,alignItems:'center',justifyContent:'center',opacity:pressed?0.6:1})}
-       >
-        <Ionicons name="chevron-back" size={24} color={t.brand as string}/>
-       </Pressable>
-       <Text role="nav" numberOfLines={1} style={{flex:1,minWidth:0}}>{back.title}</Text>
-      </>
-    : <View style={{flex:1,minWidth:0}}>
-       <Text role="store" numberOfLines={1}>Porta a Porta</Text>
-       <Text role="meta" numberOfLines={1}>Compre de quem mora perto</Text>
-      </View>
-   }
-
-   <Pressable
-    onPress={onCart}
-    accessibilityRole="button"
-    accessibilityLabel={cartCount?`Abrir o carrinho, ${cartCount} ${cartCount===1?'item':'itens'}`:'Abrir o carrinho, vazio'}
-    hitSlop={spacing.md}
-    style={({pressed})=>({width:touchTarget,height:touchTarget,alignItems:'flex-end',justifyContent:'center',opacity:pressed?0.6:1})}
-   >
-    <View>
-     <Ionicons name="cart-outline" size={24} color={t.colors.ink as string}/>
-     {cartCount>0&&
-      <View
-       style={{position:'absolute',top:-5,right:-7,minWidth:17,height:17,borderRadius:radius.pill,paddingHorizontal:4,backgroundColor:t.brand,alignItems:'center',justifyContent:'center'}}
-      >
-       <Text role="meta" tone="inkOn" style={{fontSize:10,...weight(700)}}>{cartCount}</Text>
-      </View>
-     }
-    </View>
-   </Pressable>
-  </View>
- )
-}
-
-// ── Entrada: as telas que existem antes da sessão ──────────────────────────
-// Todas compostas do sistema do Bloco 0 (DESIGN.md): Field, Button, Text,
-// List e EmptyState. Nenhum hex e nenhum StyleSheet novo.
 
 function Booting({silent=false}:{silent?:boolean}){
  const t = useTheme();

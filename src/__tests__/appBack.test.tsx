@@ -11,9 +11,12 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-// The back map lives inside App() and dies with the navigator migration, so it
-// is reached through the rendered header instead of being extracted: fonts are
-// reported as loaded and the state hook is replaced by a fixture.
+jest.mock('react-native-safe-area-context', () =>
+  require('react-native-safe-area-context/jest/mock').default
+);
+
+// The header is reached through the rendered tree instead of being extracted:
+// fonts are reported as loaded and the state hook is replaced by a fixture.
 jest.mock('expo-font', () => ({ useFonts: () => [true] }));
 jest.mock('@expo-google-fonts/bricolage-grotesque', () => ({ BricolageGrotesque_600SemiBold: 'font' }));
 jest.mock('@expo-google-fonts/inter', () => ({
@@ -29,6 +32,7 @@ import App from '../../App';
 import { useAppState } from '../data/useAppState';
 import type { AppState } from '../data/useAppState';
 import type { Account } from '../database/session';
+import { navigateToScreen, navigationRef } from '../navigation';
 import { makeAppState } from '../screens/__tests__/fixture';
 
 const conta: Account = {
@@ -41,14 +45,35 @@ const conta: Account = {
   nomeCondominio: 'Condominio Teste',
 };
 
-function pressBack(screen: AppState['screen']) {
-  const app = makeAppState({ screen, account: conta });
+let tree: ReturnType<typeof create> | null = null;
+
+afterEach(() => {
+  act(() => {
+    tree?.unmount();
+  });
+
+  tree = null;
+});
+
+// The back map that used to live in App() is gone: the arrow is the
+// navigator's own `goBack`, so what is asserted now is where the stack lands.
+function pressBackFrom(screen: Parameters<typeof navigateToScreen>[0]): AppState {
+  const app = makeAppState({ account: conta });
+
   (useAppState as jest.Mock).mockReturnValue(app);
-  let tree!: ReturnType<typeof create>;
+
   act(() => {
     tree = create(<App />);
   });
-  const back = tree.root.findAll((n) => n.props.accessibilityLabel === 'Voltar' && typeof n.props.onPress === 'function')[0];
+
+  act(() => {
+    navigateToScreen(screen);
+  });
+
+  const back = tree!.root.findAll(
+    (n) => n.props.accessibilityLabel === 'Voltar' && typeof n.props.onPress === 'function'
+  )[0];
+
   act(() => {
     back.props.onPress();
   });
@@ -56,14 +81,13 @@ function pressBack(screen: AppState['screen']) {
   return app;
 }
 
-describe('back map in App', () => {
+describe('the back arrow of a stacked screen', () => {
   // The profile screen is the only door to the dashboard, so back from it
   // lands on the profile, not on a seller profile the user never visited.
   it('sellerDashboard goes back to profile and reloads nothing', () => {
-    const app = pressBack('sellerDashboard');
+    const app = pressBackFrom('sellerDashboard');
 
-    expect(app.setScreen).toHaveBeenCalledTimes(1);
-    expect(app.setScreen).toHaveBeenCalledWith('profile');
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Profile');
     expect(app.loadSellerOrders).not.toHaveBeenCalled();
     expect(app.loadSellerProducts).not.toHaveBeenCalled();
   });
