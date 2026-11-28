@@ -373,7 +373,11 @@ function ChatTab({ app, onOpenCart }: TreeProps) {
 
           return (
             <Stacked
-              title={chat?.name ?? ''}
+              // Without a revalidated chat there is no name to show, and an
+              // empty chevron is a bar that says nothing. It falls back to
+              // where the chevron goes, which is how `Store` reads its title
+              // too.
+              title={chat?.name ?? 'Mensagens'}
               onBack={() => navigation.goBack()}
               cartCount={app.cart.length}
               onCart={onOpenCart}

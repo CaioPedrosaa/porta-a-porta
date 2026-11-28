@@ -840,7 +840,7 @@ describe('a stacked route revalidates its payload against its param', () => {
 
     expect(navigationRef.getCurrentRoute()?.name).toBe('Conversation');
     expect(rendered.root.findAllByType(ConversationScreen)).toHaveLength(0);
-    expect(backTitle(rendered)).toBe('');
+    expect(backTitle(rendered)).toBe('Mensagens');
 
     go('conversation');
 
