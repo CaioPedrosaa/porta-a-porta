@@ -1,0 +1,402 @@
+import React from 'react';
+import { View } from 'react-native';
+import {
+  CommonActions,
+  NavigationContainer,
+  StackActions,
+  type NavigationState,
+  type NavigatorScreenParams,
+  type PartialState,
+} from '@react-navigation/native';
+import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+import { AppBar, TabBar, type Tab } from '../components';
+import type { Product } from '../data/types';
+import type { AppState } from '../data/useAppState';
+import type { Account } from '../database/session';
+import {
+  ChatScreen,
+  ConversationScreen,
+  HomeScreen,
+  InviteScreen,
+  LoginScreen,
+  OrdersScreen,
+  ProfileScreen,
+  ResidentsScreen,
+  ReviewScreen,
+  SellerDashboardScreen,
+  SellerProductFormScreen,
+  SellerProfileScreen,
+  SignupScreen,
+  StoreScreen,
+  WaitingScreen,
+} from '../screens';
+import { navigationRef, type TabKey } from './routes';
+
+// Quatro abas fixas, e o carrinho não é uma delas: ele é um destino momentâneo
+// -- você entra, confere e sai -- então vive no header como sheet, e a aba que
+// sobra fica com Mensagens, que é um lugar onde se volta (DESIGN.md seção 5).
+const TABS: Tab<TabKey>[] = [
+  { key: 'home', icon: 'storefront-outline', label: 'Vitrine' },
+  { key: 'orders', icon: 'receipt-outline', label: 'Pedidos' },
+  { key: 'chat', icon: 'chatbubble-ellipses-outline', label: 'Mensagens' },
+  { key: 'profile', icon: 'person-outline', label: 'Perfil' },
+];
+
+// A conversa é a única tela sem tab bar -- confirmado no simulador: ela abre
+// com a AppBar de voltar no topo e o campo de mensagem embaixo, e nada mais.
+// Toda outra tela empilhada (loja, avaliação, moradores, perfil de vendedor,
+// dashboard, formulário) continua com a barra visível. Como a `tabBar` é a
+// nossa, o `tabBarStyle` do bottom-tabs não é lido por ninguém: a lista é
+// declarada aqui, por rota, e quem a consulta é a barra, logo abaixo.
+const ROUTES_WITHOUT_TAB_BAR: readonly string[] = ['Conversation'];
+
+type AuthParamList = {
+  Login: undefined;
+  Invite: undefined;
+  Signup: undefined;
+};
+
+type HomeParamList = {
+  Home: undefined;
+  Store: undefined;
+};
+
+type OrdersParamList = {
+  Orders: undefined;
+  Review: undefined;
+};
+
+type ChatParamList = {
+  Chat: undefined;
+  Conversation: undefined;
+};
+
+type ProfileParamList = {
+  Profile: undefined;
+  Residents: undefined;
+  SellerProfile: undefined;
+  SellerDashboard: undefined;
+  SellerProductForm: undefined;
+};
+
+type TabParamList = {
+  home: NavigatorScreenParams<HomeParamList> | undefined;
+  orders: NavigatorScreenParams<OrdersParamList> | undefined;
+  chat: NavigatorScreenParams<ChatParamList> | undefined;
+  profile: NavigatorScreenParams<ProfileParamList> | undefined;
+};
+
+const AuthStack = createNativeStackNavigator<AuthParamList>();
+const HomeStack = createNativeStackNavigator<HomeParamList>();
+const OrdersStack = createNativeStackNavigator<OrdersParamList>();
+const ChatStack = createNativeStackNavigator<ChatParamList>();
+const ProfileStack = createNativeStackNavigator<ProfileParamList>();
+const Tabs = createBottomTabNavigator<TabParamList>();
+
+// A AppBar é a única barra de topo do app (DESIGN.md), então o header do
+// navegador nunca aparece.
+const HIDDEN_HEADER = { headerShown: false } as const;
+
+// Os títulos da volta vieram verbatim do mapa `back` que morreu com esta
+// tarefa, e são inconsistentes entre si: `Store` mostra "Lojas da vizinhança",
+// que é o destino da volta, enquanto `Residents` mostra "Moradores", que é a
+// tela atual. Não normalizar aqui -- mudar texto visível é decisão de produto.
+
+function topRouteName(
+  state: NavigationState | PartialState<NavigationState> | undefined
+): string | undefined {
+  if (!state || !state.routes.length) return undefined;
+
+  return state.routes[state.index ?? state.routes.length - 1]?.name;
+}
+
+// Runs `onExit` when the route leaves the stack, whichever way it left: the
+// chevron, the iOS swipe, the Android back button, or a sign-out that unmounts
+// the whole tree. Hanging the cleanup on the chevron's `onPress` -- where the
+// old `back` map kept it -- would leave the product form filled after a
+// swipe-back, and the next "Novo produto" would open with the last one's text.
+function OnExit({ onExit, children }: { onExit: () => void; children: React.ReactNode }) {
+  const latest = React.useRef(onExit);
+
+  latest.current = onExit;
+
+  React.useEffect(() => () => latest.current(), []);
+
+  return <>{children}</>;
+}
+
+// Toda tela empilhada veste a mesma barra: chevron, título e carrinho. O
+// chevron é o `goBack` do navegador, para que ele, o gesto e o botão do
+// Android sigam o mesmo caminho.
+function Stacked({
+  title,
+  onBack,
+  cartCount,
+  onCart,
+  children,
+}: {
+  title: string;
+  onBack: () => void;
+  cartCount: number;
+  onCart: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={{ flex: 1 }}>
+      <AppBar back={{ title, onPress: onBack }} cartCount={cartCount} onCart={onCart} />
+      {children}
+    </View>
+  );
+}
+
+// A nossa tab bar, ligada ao navegador: a aba acesa é a focada, e tocar numa
+// aba já focada volta a pilha dela para a raiz -- que é o que `setScreen`
+// fazia, porque ele não tinha pilha nenhuma para preservar.
+function AppTabBar({ state, navigation }: BottomTabBarProps) {
+  const focused = state.routes[state.index];
+  const top = topRouteName(focused.state);
+
+  if (top && ROUTES_WITHOUT_TAB_BAR.includes(top)) return null;
+
+  return (
+    <TabBar
+      tabs={TABS}
+      active={focused.name as TabKey}
+      onSelect={(key) => {
+        const route = state.routes.find((item) => item.name === key);
+
+        if (!route) return;
+
+        const event = navigation.emit({
+          type: 'tabPress',
+          target: route.key,
+          canPreventDefault: true,
+        });
+
+        if (event.defaultPrevented) return;
+
+        if (route.key === focused.key) {
+          navigation.dispatch({ ...StackActions.popToTop(), target: route.state?.key });
+          return;
+        }
+
+        navigation.dispatch({ ...CommonActions.navigate({ name: key }), target: state.key });
+      }}
+    />
+  );
+}
+
+type TreeProps = {
+  app: AppState;
+  onOpenCart: () => void;
+  onPickItem: (product: Product) => void;
+};
+
+function HomeTab({ app, onOpenCart, onPickItem }: TreeProps) {
+  return (
+    <HomeStack.Navigator screenOptions={HIDDEN_HEADER}>
+      {/* A vitrine é a única raiz de aba com barra: é dela que o carrinho
+          precisa estar à mão. Nas outras o título da própria tela já diz onde
+          você está, e uma barra repetindo isso só rouba altura. */}
+      <HomeStack.Screen name="Home">
+        {() => (
+          <View style={{ flex: 1 }}>
+            <AppBar back={null} cartCount={app.cart.length} onCart={onOpenCart} />
+            <HomeScreen app={app} />
+          </View>
+        )}
+      </HomeStack.Screen>
+
+      <HomeStack.Screen name="Store">
+        {({ navigation }) =>
+          app.selectedStore ? (
+            <Stacked
+              title="Lojas da vizinhança"
+              onBack={() => navigation.goBack()}
+              cartCount={app.cart.length}
+              onCart={onOpenCart}
+            >
+              <StoreScreen
+                app={app}
+                store={app.selectedStore}
+                onPickItem={onPickItem}
+                onOpenCart={onOpenCart}
+              />
+            </Stacked>
+          ) : null
+        }
+      </HomeStack.Screen>
+    </HomeStack.Navigator>
+  );
+}
+
+function OrdersTab({ app, onOpenCart }: TreeProps) {
+  return (
+    <OrdersStack.Navigator screenOptions={HIDDEN_HEADER}>
+      <OrdersStack.Screen name="Orders">{() => <OrdersScreen app={app} />}</OrdersStack.Screen>
+
+      <OrdersStack.Screen name="Review">
+        {({ navigation }) =>
+          app.reviewOrder ? (
+            <Stacked
+              title="Avaliar pedido"
+              onBack={() => navigation.goBack()}
+              cartCount={app.cart.length}
+              onCart={onOpenCart}
+            >
+              <ReviewScreen app={app} order={app.reviewOrder} />
+            </Stacked>
+          ) : null
+        }
+      </OrdersStack.Screen>
+    </OrdersStack.Navigator>
+  );
+}
+
+function ChatTab({ app, onOpenCart }: TreeProps) {
+  return (
+    <ChatStack.Navigator screenOptions={HIDDEN_HEADER}>
+      {/* A lista de conversas recarrega ao ser focada, e o listener vive aqui e
+          não dentro da tela: `ChatScreen` sem `useFocusEffect` é o que mantém
+          os testes dela rodando sem provider de navegação. Antes havia duas
+          portas para esta tela e só uma recarregava; sobrou a aba. */}
+      <ChatStack.Screen name="Chat" listeners={{ focus: () => void app.loadChats() }}>
+        {() => <ChatScreen app={app} />}
+      </ChatStack.Screen>
+
+      <ChatStack.Screen name="Conversation">
+        {({ navigation }) => (
+          <Stacked
+            title={app.selectedChat?.name ?? ''}
+            onBack={() => navigation.goBack()}
+            cartCount={app.cart.length}
+            onCart={onOpenCart}
+          >
+            <ConversationScreen app={app} />
+          </Stacked>
+        )}
+      </ChatStack.Screen>
+    </ChatStack.Navigator>
+  );
+}
+
+function ProfileTab({ app, account, onOpenCart }: TreeProps & { account: Account }) {
+  return (
+    <ProfileStack.Navigator screenOptions={HIDDEN_HEADER}>
+      <ProfileStack.Screen name="Profile">
+        {() => <ProfileScreen app={app} account={account} />}
+      </ProfileStack.Screen>
+
+      <ProfileStack.Screen name="Residents">
+        {({ navigation }) => (
+          <Stacked
+            title="Moradores"
+            onBack={() => navigation.goBack()}
+            cartCount={app.cart.length}
+            onCart={onOpenCart}
+          >
+            <ResidentsScreen app={app} account={account} />
+          </Stacked>
+        )}
+      </ProfileStack.Screen>
+
+      <ProfileStack.Screen name="SellerProfile">
+        {({ navigation }) => (
+          <Stacked
+            title="Perfil do vendedor"
+            onBack={() => navigation.goBack()}
+            cartCount={app.cart.length}
+            onCart={onOpenCart}
+          >
+            <SellerProfileScreen app={app} account={account} />
+          </Stacked>
+        )}
+      </ProfileStack.Screen>
+
+      <ProfileStack.Screen name="SellerDashboard">
+        {({ navigation }) => (
+          <Stacked
+            title="Dashboard de vendas"
+            onBack={() => navigation.goBack()}
+            cartCount={app.cart.length}
+            onCart={onOpenCart}
+          >
+            <SellerDashboardScreen app={app} account={account} />
+          </Stacked>
+        )}
+      </ProfileStack.Screen>
+
+      <ProfileStack.Screen name="SellerProductForm">
+        {({ navigation }) => (
+          <OnExit onExit={() => clearProductForm(app)}>
+            <Stacked
+              title={app.editingProductId !== null ? 'Editar produto' : 'Novo produto'}
+              onBack={() => navigation.goBack()}
+              cartCount={app.cart.length}
+              onCart={onOpenCart}
+            >
+              <SellerProductFormScreen app={app} />
+            </Stacked>
+          </OnExit>
+        )}
+      </ProfileStack.Screen>
+    </ProfileStack.Navigator>
+  );
+}
+
+function clearProductForm(app: AppState): void {
+  app.setProductTitle('');
+  app.setProductDescription('');
+  app.setProductPrice('');
+  app.setProductImage('');
+  app.setEditingProductId(null);
+}
+
+// The session decides which app exists. Nobody reaches the showcase without
+// one, and whoever the síndico has not confirmed yet reaches the waiting
+// screen and nothing else (P1 items 4.2 and 4.5) -- without a navigator,
+// because there is nowhere to go from there.
+export function RootNavigator({ app, onOpenCart, onPickItem }: TreeProps) {
+  const { account } = app;
+
+  if (account && account.status !== 'CONFIRMADO') return <WaitingScreen app={app} />;
+
+  return (
+    <NavigationContainer ref={navigationRef}>
+      {account ? (
+        <Tabs.Navigator screenOptions={HIDDEN_HEADER} tabBar={(props) => <AppTabBar {...props} />}>
+          <Tabs.Screen name="home">
+            {() => <HomeTab app={app} onOpenCart={onOpenCart} onPickItem={onPickItem} />}
+          </Tabs.Screen>
+
+          <Tabs.Screen name="orders">
+            {() => <OrdersTab app={app} onOpenCart={onOpenCart} onPickItem={onPickItem} />}
+          </Tabs.Screen>
+
+          <Tabs.Screen name="chat">
+            {() => <ChatTab app={app} onOpenCart={onOpenCart} onPickItem={onPickItem} />}
+          </Tabs.Screen>
+
+          <Tabs.Screen name="profile">
+            {() => (
+              <ProfileTab
+                app={app}
+                account={account}
+                onOpenCart={onOpenCart}
+                onPickItem={onPickItem}
+              />
+            )}
+          </Tabs.Screen>
+        </Tabs.Navigator>
+      ) : (
+        <AuthStack.Navigator screenOptions={HIDDEN_HEADER}>
+          <AuthStack.Screen name="Login">{() => <LoginScreen app={app} />}</AuthStack.Screen>
+          <AuthStack.Screen name="Invite">{() => <InviteScreen app={app} />}</AuthStack.Screen>
+          <AuthStack.Screen name="Signup">{() => <SignupScreen app={app} />}</AuthStack.Screen>
+        </AuthStack.Navigator>
+      )}
+    </NavigationContainer>
+  );
+}

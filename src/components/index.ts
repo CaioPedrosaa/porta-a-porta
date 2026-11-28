@@ -1,3 +1,4 @@
+export { AppBar } from './AppBar';
 export { Avatar, avatarSize } from './Avatar';
 export { Back } from './Back';
 export { Button } from './Button';

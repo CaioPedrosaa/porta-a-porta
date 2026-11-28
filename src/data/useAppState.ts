@@ -884,7 +884,7 @@ export function useAppState() {
     pendingResidents, confirmedResidents, invite, openResidents,
     decideResident, renewInvite,
     loadSellerOrders, loadSellerProducts, saveSellerProduct,
-    handleDeactivateSellerProduct, openReview, submitReview, openChats,
+    handleDeactivateSellerProduct, openReview, submitReview, loadChats, openChats,
     openSellerConversation, loadConversation, loadSellerSummary,
     add, checkout, advance, handleSendMessage,
   };
