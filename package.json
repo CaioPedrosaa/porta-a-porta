@@ -31,7 +31,14 @@
     "jest-expo": "~57.0.5"
   },
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/\\.claude/"
+    ],
+    "modulePathIgnorePatterns": [
+      "/\\.claude/"
+    ]
   },
   "overrides": {
     "react-dom": "19.2.3"
