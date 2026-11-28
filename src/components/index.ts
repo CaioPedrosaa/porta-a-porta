@@ -1,12 +1,17 @@
+export { AppBar } from './AppBar';
 export { Avatar, avatarSize } from './Avatar';
+export { Back } from './Back';
 export { Button } from './Button';
 export { EmptyState } from './EmptyState';
 export { Field } from './Field';
 export { List } from './List';
 export { ListRow } from './ListRow';
 export { MemberPill, memberLabel, type MemberStatus } from './MemberPill';
+export { Metric } from './Metric';
+export { MonthlyChart } from './MonthlyChart';
 export { Pill, RoleBadge } from './Pill';
 export { Price, formatBRL } from './Price';
+export { Rating } from './Rating';
 export { SectionHeader } from './SectionHeader';
 export { StatusPill, statusLabel, statusOf, type PedidoStatus } from './StatusPill';
 export { TabBar, type Tab } from './TabBar';

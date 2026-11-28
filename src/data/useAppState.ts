@@ -39,13 +39,19 @@ import {
   type Session,
 } from '../database/session';
 import { initializeDatabase, seedDatabase } from '../database/setup';
+// `./routes` and not the `../navigation` barrel: the barrel also exports the
+// navigator, which would pull the whole tree and every screen into the data
+// layer's own graph for one function. Nothing breaks today only because every
+// screen's `AppState` import is type-only and is erased; the day one of them
+// needs a value from here, that would be a real cycle. The leaf module is the
+// data layer's door (see `src/navigation/index.ts`).
+import { navigateToScreen } from '../navigation/routes';
 
 import type {
   Chat,
   ChatMessage,
   Order,
   Product,
-  Screen,
   SellerProduct,
   Store,
 } from './types';
@@ -93,7 +99,11 @@ function asProduct(
 export function useAppState() {
   const [booting, setBooting] = useState(true);
   const [account, setAccount] = useState<Account | null>(null);
-  const [screen, setScreen] = useState<Screen>('login');
+
+  // Which screen is on top is not state here any more: the navigator owns it,
+  // and a copy kept beside it would go stale the moment somebody swiped back.
+  // The handlers below call `navigateToScreen` by its own name, so nothing
+  // here looks like a state setter that it is not.
 
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<Product[]>([]);
@@ -230,7 +240,7 @@ export function useAppState() {
     setSelectedStore(store);
     setStoreMenu([]);
     setStoreLoading(true);
-    setScreen('store');
+    navigateToScreen('store', { lojaId: store.id });
 
     try {
       const itens = await getProductsBySeller(current(), store.id, {
@@ -240,14 +250,14 @@ export function useAppState() {
       setStoreMenu(itens.map((item) => asProduct(item, store.name, store.id)));
     } catch (error) {
       report('Erro', error, 'Não foi possível abrir a loja.');
-      setScreen('home');
+      navigateToScreen('home');
     } finally {
       setStoreLoading(false);
     }
   }
 
   function closeStore() {
-    setScreen('home');
+    navigateToScreen('home');
   }
 
   async function loadOrders(session: Session = current()) {
@@ -296,13 +306,14 @@ export function useAppState() {
 
   // Everything a confirmed resident sees on arrival. Someone still waiting for
   // the manager loads nothing: they have no building to read yet.
+  //
+  // Nothing here navigates. Which tree exists -- the authentication stack, the
+  // waiting screen or the tabs -- is read off the account, so setting it is
+  // what moves the person; a `navigate` on top of that would race the mount.
   async function enter(conta: Account) {
     setAccount(conta);
 
-    if (conta.status !== 'CONFIRMADO') {
-      setScreen('pending');
-      return;
-    }
+    if (conta.status !== 'CONFIRMADO') return;
 
     try {
       await loadShowcase(conta.session);
@@ -311,8 +322,6 @@ export function useAppState() {
     } catch (error) {
       report('Erro', error, 'Não foi possível carregar o condomínio.');
     }
-
-    setScreen('home');
   }
 
   useEffect(() => {
@@ -323,10 +332,10 @@ export function useAppState() {
 
         const conta = await loadSession();
 
+        // No account means the authentication stack, which is what the tree
+        // renders while `account` is null: there is nothing to navigate to.
         if (conta) {
           await enter(conta);
-        } else {
-          setScreen('login');
         }
       } catch (error) {
         console.error('Erro ao iniciar o banco:', error);
@@ -366,7 +375,7 @@ export function useAppState() {
     setInviteBlock('');
     setInviteApartment('');
     setInviteError(null);
-    setScreen('invite');
+    navigateToScreen('invite');
   }
 
   // The code is checked before the form opens, so a wrong code is answered on
@@ -390,7 +399,7 @@ export function useAppState() {
       setSignupEmail('');
       setSignupPassword('');
       setSignupError(null);
-      setScreen('signup');
+      navigateToScreen('signup');
     } catch (error) {
       setInviteError(
         error instanceof Error ? error.message : 'Não foi possível validar o código.'
@@ -484,7 +493,8 @@ export function useAppState() {
     setLoginEmail('');
     setLoginPassword('');
     setLoginError(null);
-    setScreen('login');
+    // Clearing the account is what brings the login screen back, and it also
+    // unmounts the tabs, so no stack keeps the last resident's screens.
   }
 
   function confirmSignOut() {
@@ -509,7 +519,7 @@ export function useAppState() {
   }
 
   function openResidents() {
-    setScreen('residents');
+    navigateToScreen('residents');
     void loadResidents();
   }
 
@@ -610,7 +620,7 @@ export function useAppState() {
       setProductImage('');
       setEditingProductId(null);
 
-      setScreen('sellerProfile');
+      navigateToScreen('sellerProfile');
 
       Alert.alert('Sucesso', 'Produto salvo com sucesso.');
     } catch (error) {
@@ -757,7 +767,7 @@ export function useAppState() {
       await loadChats(session);
 
       setCart([]);
-      setScreen('orders');
+      navigateToScreen('orders');
 
       Alert.alert('Pedido realizado', `Pedido #${pedidoId} salvo no banco.`);
     } catch (error) {
@@ -769,7 +779,7 @@ export function useAppState() {
     setReviewOrder(order);
     setReviewScore(0);
     setReviewComment('');
-    setScreen('review');
+    navigateToScreen('review', { pedidoId: order.id });
   }
 
   async function submitReview() {
@@ -793,7 +803,7 @@ export function useAppState() {
       await loadShowcase(session);
 
       setReviewOrder(null);
-      setScreen('orders');
+      navigateToScreen('orders');
 
       Alert.alert('Avaliação enviada', 'Obrigado por avaliar este pedido.');
     } catch (error) {
@@ -806,11 +816,6 @@ export function useAppState() {
   }
 
   // ── Conversas ─────────────────────────────────────────────────────────────
-
-  function openChats() {
-    setScreen('chat');
-    void loadChats();
-  }
 
   async function openSellerConversation(pedido: {
     id: number;
@@ -834,7 +839,7 @@ export function useAppState() {
 
       setChatMessages(mensagens);
       setSelectedChat(chat);
-      setScreen('conversation');
+      navigateToScreen('conversation', { pedidoId: chat.pedidoId });
     } catch (error) {
       report('Erro', error, 'Não foi possível carregar as mensagens.');
     }
@@ -863,7 +868,7 @@ export function useAppState() {
 
   return {
     booting, account, isSindico, currentUserId,
-    screen, setScreen, search, setSearch, cart, orders, sellerOrders,
+    search, setSearch, cart, orders, sellerOrders,
     message, setMessage, products, activeSellerProducts,
     stores, filteredStores, selectedStore, storeMenu, storeLoading,
     openStore, closeStore,
@@ -885,8 +890,10 @@ export function useAppState() {
     pendingResidents, confirmedResidents, invite, openResidents,
     decideResident, renewInvite,
     loadSellerOrders, loadSellerProducts, saveSellerProduct,
-    handleDeactivateSellerProduct, openReview, submitReview, openChats,
+    handleDeactivateSellerProduct, openReview, submitReview, loadChats,
     openSellerConversation, loadConversation, loadSellerSummary,
     add, checkout, advance, handleSendMessage,
   };
 }
+
+export type AppState = ReturnType<typeof useAppState>;
