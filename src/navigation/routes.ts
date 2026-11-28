@@ -51,6 +51,22 @@ const TARGETS = {
 // `TARGETS`, então `setScreen('cart')` não compila em vez de não fazer nada.
 export type RoutableScreen = keyof typeof TARGETS;
 
+// Which identity each route needs to be asked for. The param carries who the
+// route is about and nothing else: the payload the screen draws stays in the
+// state (`selectedStore`, `reviewOrder`, `selectedChat`), because the seller's
+// conversation is built from a received order and never exists in `chats`, so a
+// lookup by id would come back empty on that path. What the param buys is the
+// route being addressable, and the screen being able to tell that the payload
+// beside it is about some other store, order or conversation.
+export type ScreenParams = {
+  store: { lojaId: number };
+  review: { pedidoId: number };
+  conversation: { pedidoId: number };
+};
+
+/** Every route that is asked for by name alone. */
+export type ParamlessScreen = Exclude<RoutableScreen, keyof ScreenParams>;
+
 // The action is dispatched instead of calling the typed `navigate` helper: one
 // ref serves two trees (the authentication stack and the tabs), and the action
 // is the only form that does not need a param list covering both.
@@ -74,7 +90,12 @@ export type RoutableScreen = keyof typeof TARGETS;
 // The router makes the push-or-return decision itself, from its own state. Doing
 // it here would mean reading the stack before every navigation and keeping a
 // second copy of what the navigator already knows.
-export function navigateToScreen(screen: RoutableScreen): void {
+export function navigateToScreen(screen: ParamlessScreen): void;
+export function navigateToScreen<S extends keyof ScreenParams & RoutableScreen>(
+  screen: S,
+  params: ScreenParams[S]
+): void;
+export function navigateToScreen(screen: RoutableScreen, params?: object): void {
   const target = TARGETS[screen];
 
   if (!navigationRef.isReady()) {
@@ -92,11 +113,15 @@ export function navigateToScreen(screen: RoutableScreen): void {
 
   navigationRef.dispatch(
     'tab' in target
-      ? CommonActions.navigate(target.tab, {
+      ? // The nested form: `params` is what the tab hands down to the route it
+        // opens, while `screen`, `initial` and `pop` are read by the tab's own
+        // navigator (`useNavigationBuilder.tsx:736`).
+        CommonActions.navigate(target.tab, {
           screen: target.route,
+          params,
           initial: false,
           pop: true,
         })
-      : CommonActions.navigate(target.route)
+      : CommonActions.navigate(target.route, params)
   );
 }

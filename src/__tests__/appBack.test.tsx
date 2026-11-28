@@ -32,7 +32,7 @@ import App from '../../App';
 import { useAppState } from '../data/useAppState';
 import type { AppState } from '../data/useAppState';
 import type { Account } from '../database/session';
-import { navigateToScreen, navigationRef } from '../navigation';
+import { navigateToScreen, navigationRef, type ParamlessScreen } from '../navigation';
 import { makeAppState } from '../screens/__tests__/fixture';
 
 const conta: Account = {
@@ -57,7 +57,7 @@ afterEach(() => {
 
 // The back map that used to live in App() is gone: the arrow is the
 // navigator's own `goBack`, so what is asserted now is where the stack lands.
-function pressBackFrom(screen: Parameters<typeof navigateToScreen>[0]): AppState {
+function pressBackFrom(screen: ParamlessScreen): AppState {
   const app = makeAppState({ account: conta });
 
   (useAppState as jest.Mock).mockReturnValue(app);

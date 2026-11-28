@@ -36,7 +36,7 @@ import {
   StoreScreen,
   WaitingScreen,
 } from '../screens';
-import { navigationRef, type TabKey } from './routes';
+import { navigationRef, type ScreenParams, type TabKey } from './routes';
 
 // Quatro abas fixas, e o carrinho não é uma delas: ele é um destino momentâneo
 // -- você entra, confere e sai -- então vive no header como sheet, e a aba que
@@ -62,19 +62,22 @@ type AuthParamList = {
   Signup: undefined;
 };
 
+// The three routes that are about something carry its identity in the param,
+// and read the payload off the state -- see `ScreenParams` in `routes.ts` for
+// why the payload is not fetched by the id.
 type HomeParamList = {
   Home: undefined;
-  Store: undefined;
+  Store: ScreenParams['store'];
 };
 
 type OrdersParamList = {
   Orders: undefined;
-  Review: undefined;
+  Review: ScreenParams['review'];
 };
 
 type ChatParamList = {
   Chat: undefined;
-  Conversation: undefined;
+  Conversation: ScreenParams['conversation'];
 };
 
 type ProfileParamList = {
@@ -253,23 +256,33 @@ function HomeTab({ app, onOpenCart, onPickItem }: TreeProps) {
           só o gesto do sistema para sair. O corpo vazio é o mínimo desta
           rodada -- estado vazio desenhado é outra conversa. */}
       <HomeStack.Screen name="Store">
-        {({ navigation }) => (
-          <Stacked
-            title="Lojas da vizinhança"
-            onBack={() => navigation.goBack()}
-            cartCount={app.cart.length}
-            onCart={onOpenCart}
-          >
-            {app.selectedStore ? (
-              <StoreScreen
-                app={app}
-                store={app.selectedStore}
-                onPickItem={onPickItem}
-                onOpenCart={onOpenCart}
-              />
-            ) : null}
-          </Stacked>
-        )}
+        {({ navigation, route }) => {
+          // The param says which store this route is; the state says which one
+          // was loaded. They disagree while the next store's menu is still on
+          // its way, and whenever a stale store is left behind -- and drawing
+          // the wrong neighbour's menu is worse than drawing nothing, because
+          // the prices and the item sheet would be somebody else's.
+          const store =
+            app.selectedStore?.id === route.params.lojaId ? app.selectedStore : null;
+
+          return (
+            <Stacked
+              title="Lojas da vizinhança"
+              onBack={() => navigation.goBack()}
+              cartCount={app.cart.length}
+              onCart={onOpenCart}
+            >
+              {store ? (
+                <StoreScreen
+                  app={app}
+                  store={store}
+                  onPickItem={onPickItem}
+                  onOpenCart={onOpenCart}
+                />
+              ) : null}
+            </Stacked>
+          );
+        }}
       </HomeStack.Screen>
     </HomeStack.Navigator>
   );
@@ -281,16 +294,24 @@ function OrdersTab({ app, onOpenCart }: TreeProps) {
       <OrdersStack.Screen name="Orders">{() => <OrdersScreen app={app} />}</OrdersStack.Screen>
 
       <OrdersStack.Screen name="Review">
-        {({ navigation }) => (
-          <Stacked
-            title="Avaliar pedido"
-            onBack={() => navigation.goBack()}
-            cartCount={app.cart.length}
-            onCart={onOpenCart}
-          >
-            {app.reviewOrder ? <ReviewScreen app={app} order={app.reviewOrder} /> : null}
-          </Stacked>
-        )}
+        {({ navigation, route }) => {
+          // Same revalidation as the store: a review form bound to the order
+          // the route names, never to the one left in the state. Sending a
+          // rating against another neighbour's order is not recoverable.
+          const order =
+            app.reviewOrder?.id === route.params.pedidoId ? app.reviewOrder : null;
+
+          return (
+            <Stacked
+              title="Avaliar pedido"
+              onBack={() => navigation.goBack()}
+              cartCount={app.cart.length}
+              onCart={onOpenCart}
+            >
+              {order ? <ReviewScreen app={app} order={order} /> : null}
+            </Stacked>
+          );
+        }}
       </OrdersStack.Screen>
     </OrdersStack.Navigator>
   );
@@ -308,16 +329,25 @@ function ChatTab({ app, onOpenCart }: TreeProps) {
       </ChatStack.Screen>
 
       <ChatStack.Screen name="Conversation">
-        {({ navigation }) => (
-          <Stacked
-            title={app.selectedChat?.name ?? ''}
-            onBack={() => navigation.goBack()}
-            cartCount={app.cart.length}
-            onCart={onOpenCart}
-          >
-            <ConversationScreen app={app} />
-          </Stacked>
-        )}
+        {({ navigation, route }) => {
+          // The messages and the message field both go to
+          // `selectedChat.pedidoId`, so a stale chat here would show one
+          // conversation under another one's name and send the next message to
+          // the wrong order. The title comes from the revalidated chat too.
+          const chat =
+            app.selectedChat?.pedidoId === route.params.pedidoId ? app.selectedChat : null;
+
+          return (
+            <Stacked
+              title={chat?.name ?? ''}
+              onBack={() => navigation.goBack()}
+              cartCount={app.cart.length}
+              onCart={onOpenCart}
+            >
+              {chat ? <ConversationScreen app={app} /> : null}
+            </Stacked>
+          );
+        }}
       </ChatStack.Screen>
     </ChatStack.Navigator>
   );

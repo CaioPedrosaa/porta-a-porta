@@ -234,7 +234,7 @@ export function useAppState() {
     setSelectedStore(store);
     setStoreMenu([]);
     setStoreLoading(true);
-    setScreen('store');
+    setScreen('store', { lojaId: store.id });
 
     try {
       const itens = await getProductsBySeller(current(), store.id, {
@@ -773,7 +773,7 @@ export function useAppState() {
     setReviewOrder(order);
     setReviewScore(0);
     setReviewComment('');
-    setScreen('review');
+    setScreen('review', { pedidoId: order.id });
   }
 
   async function submitReview() {
@@ -838,7 +838,7 @@ export function useAppState() {
 
       setChatMessages(mensagens);
       setSelectedChat(chat);
-      setScreen('conversation');
+      setScreen('conversation', { pedidoId: chat.pedidoId });
     } catch (error) {
       report('Erro', error, 'Não foi possível carregar as mensagens.');
     }

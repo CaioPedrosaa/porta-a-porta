@@ -24,7 +24,13 @@ import { AppBar, TabBar, Text } from '../components';
 import type { Chat, Order, Store } from '../data/types';
 import type { AppState } from '../data/useAppState';
 import type { Account } from '../database/session';
-import { RootNavigator, navigateToScreen, navigationRef, type TabKey } from '../navigation';
+import {
+  RootNavigator,
+  navigateToScreen,
+  navigationRef,
+  type RoutableScreen,
+  type TabKey,
+} from '../navigation';
 import {
   ChatScreen,
   ConversationScreen,
@@ -102,9 +108,25 @@ function mount(app: AppState): ReturnType<typeof create> {
   return tree!;
 }
 
-function go(screen: Parameters<typeof navigateToScreen>[0]): void {
+// The three routes that take a param get the fixture's own ids, so a case
+// list below can keep naming just the screen. A test that wants a param the
+// state does not match calls `navigateToScreen` itself.
+function go(screen: RoutableScreen): void {
   act(() => {
-    navigateToScreen(screen);
+    switch (screen) {
+      case 'store':
+        navigateToScreen('store', { lojaId: loja.id });
+        break;
+      case 'review':
+        navigateToScreen('review', { pedidoId: pedido.id });
+        break;
+      case 'conversation':
+        navigateToScreen('conversation', { pedidoId: conversa.pedidoId });
+        break;
+      default:
+        navigateToScreen(screen);
+        break;
+    }
   });
 }
 
@@ -200,7 +222,7 @@ describe('the tree the session decides', () => {
 });
 
 describe('the back titles of the stacked screens', () => {
-  const cases: [Parameters<typeof navigateToScreen>[0], string][] = [
+  const cases: [RoutableScreen, string][] = [
     ['store', 'Lojas da vizinhança'],
     ['residents', 'Moradores'],
     ['sellerProfile', 'Perfil do vendedor'],
@@ -467,7 +489,7 @@ describe('each route renders its own screen', () => {
     profile: ['Profile', 'Residents', 'SellerProfile', 'SellerDashboard', 'SellerProductForm'],
   };
 
-  const cases: [Parameters<typeof navigateToScreen>[0], TabKey][] = [
+  const cases: [RoutableScreen, TabKey][] = [
     ['store', 'home'],
     ['orders', 'orders'],
     ['review', 'orders'],
@@ -597,5 +619,62 @@ describe('a stacked route without its data is still escapable', () => {
     pressBack(rendered);
 
     expect(navigationRef.getCurrentRoute()?.name).toBe('Orders');
+  });
+});
+
+// The branch that fails quietly: the route is asked for one id while the state
+// still holds the payload of another, which is what happens while the next one
+// is loading and whenever a stale one is left behind. Drawing it would show
+// another neighbour's menu, another order's review form, or one conversation
+// under another's name -- so the route draws nothing, and recovers the moment
+// the id it was asked for arrives.
+describe('a stacked route revalidates its payload against its param', () => {
+  it('the store ignores a selected store the route did not ask for', () => {
+    const rendered = mount(resident());
+
+    act(() => {
+      navigateToScreen('store', { lojaId: loja.id + 1 });
+    });
+
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Store');
+    expect(rendered.root.findAllByType(StoreScreen)).toHaveLength(0);
+    expect(backTitle(rendered)).toBe('Lojas da vizinhança');
+
+    go('store');
+
+    expect(rendered.root.findAllByType(StoreScreen)).toHaveLength(1);
+  });
+
+  it('the review ignores an order the route did not ask for', () => {
+    const rendered = mount(resident());
+
+    act(() => {
+      navigateToScreen('review', { pedidoId: pedido.id + 1 });
+    });
+
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Review');
+    expect(rendered.root.findAllByType(ReviewScreen)).toHaveLength(0);
+    expect(backTitle(rendered)).toBe('Avaliar pedido');
+
+    go('review');
+
+    expect(rendered.root.findAllByType(ReviewScreen)).toHaveLength(1);
+  });
+
+  it('the conversation ignores a chat the route did not ask for, title included', () => {
+    const rendered = mount(resident());
+
+    act(() => {
+      navigateToScreen('conversation', { pedidoId: conversa.pedidoId + 1 });
+    });
+
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Conversation');
+    expect(rendered.root.findAllByType(ConversationScreen)).toHaveLength(0);
+    expect(backTitle(rendered)).toBe('');
+
+    go('conversation');
+
+    expect(rendered.root.findAllByType(ConversationScreen)).toHaveLength(1);
+    expect(backTitle(rendered)).toBe('Marta Souza');
   });
 });
