@@ -54,12 +54,14 @@ export async function seedDatabase(): Promise<void> {
       unidade: 'Bloco A - 101',
       email: 'roberta@email.com',
       tipo: 'AMBOS',
+      foto: 'loja-roberta',
     },
     {
       nome: 'Caio Matos',
       unidade: 'Bloco A - 101',
       email: 'caio@email.com',
       tipo: 'AMBOS',
+      foto: 'loja-caio',
     },
     // The manager exists from the seed because somebody has to hand out the
     // first invite code: a building with no manager has no way in.
@@ -68,14 +70,15 @@ export async function seedDatabase(): Promise<void> {
       unidade: 'Bloco A - 1',
       email: 'davi@email.com',
       tipo: 'SINDICO',
+      foto: 'loja-davi',
     },
   ];
 
   for (const morador of moradores) {
     await database.runAsync(
       `INSERT INTO usuario
-        (condominio_id, nome, bloco_unidade, email, senha, tipo_usuario, status)
-       SELECT ?, ?, ?, ?, ?, ?, 'CONFIRMADO'
+        (condominio_id, nome, bloco_unidade, email, senha, tipo_usuario, status, foto_url)
+       SELECT ?, ?, ?, ?, ?, ?, 'CONFIRMADO', ?
        WHERE NOT EXISTS (
          SELECT 1 FROM usuario WHERE email = ?
        )`,
@@ -85,6 +88,7 @@ export async function seedDatabase(): Promise<void> {
       morador.email,
       await hashPassword(DEMO_PASSWORD),
       morador.tipo,
+      morador.foto ?? null,
       morador.email
     );
   }
