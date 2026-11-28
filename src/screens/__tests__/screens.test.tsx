@@ -14,7 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { ChatScreen, CheckoutScreen, ConversationScreen, HomeScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, StoreScreen, WaitingScreen } from '..';
+import { ChatScreen, CheckoutScreen, ConversationScreen, HomeScreen, OrderSheet, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, StoreScreen, WaitingScreen } from '..';
 import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
@@ -207,6 +207,16 @@ describe('orders screen renders with an empty AppState', () => {
     buttons[0].props.onPress();
     expect(app.openReview).toHaveBeenCalledWith(finished);
 
+    // A linha inteira abre o sheet de detalhe; os botões do rodapé continuam
+    // sendo atalhos e não são afetados por isso.
+    const linha = tree.root
+      .findAllByType(ListRow)
+      .find((row) => row.props.accessibilityLabel?.startsWith('Pedido 12'));
+
+    expect(linha).toBeDefined();
+    linha!.props.onPress();
+    expect(app.openOrderDetail).toHaveBeenCalledWith(finished);
+
     // "Peça de novo" adds the first item of the order, matched by product name.
     buttons[1].props.onPress();
     expect(app.add).toHaveBeenCalledWith(bolo);
@@ -219,6 +229,107 @@ describe('orders screen renders with an empty AppState', () => {
     );
     emptyTree.root.findByType(Button).props.onPress();
     expect(onShowcase).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('order sheet', () => {
+  const pedido = (status: string) => ({
+    id: 12,
+    seller: 'Caio Matos',
+    sellerId: 3,
+    product: 'Coxinha de frango (6un) + Marmita executiva',
+    price: 52,
+    image: '',
+    status,
+    orderedAt: '2026-11-26T17:30:00.000Z',
+  });
+
+  const itens = [
+    {
+      produto_id: 5,
+      titulo: 'Coxinha de frango (6un)',
+      quantidade: 2,
+      preco_unitario: 12,
+      subtotal: 24,
+      vendedor_id: 3,
+      nome_vendedor: 'Caio Matos',
+    },
+    {
+      produto_id: 6,
+      titulo: 'Marmita executiva',
+      quantidade: 1,
+      preco_unitario: 28,
+      subtotal: 28,
+      vendedor_id: 3,
+      nome_vendedor: 'Caio Matos',
+    },
+  ];
+
+  it('abre a conta do pedido: item, quantidade, preço unitário e total', () => {
+    const tree = render(
+      <OrderSheet
+        detail={{ order: pedido('Pedido Finalizado'), items: itens }}
+        onClose={jest.fn()}
+        onReview={jest.fn()}
+      />,
+    );
+    const linhas = texts(tree);
+
+    expect(linhas).toEqual(
+      expect.arrayContaining([
+        'Pedido #12',
+        'Caio Matos',
+        'Finalizado',
+        '2 itens',
+        'Coxinha de frango (6un)',
+        'Marmita executiva',
+        'Total',
+      ]),
+    );
+
+    // A conta aberta -- duas a doze -- e a soma, que bate com o preço da linha.
+    expect(linhas.some((linha) => linha.includes('2 ×') && linha.includes('12,00'))).toBe(true);
+    expect(linhas.some((linha) => linha.includes('52,00'))).toBe(true);
+    expect(linhas.some((linha) => linha.includes('26/11/2026'))).toBe(true);
+  });
+
+  it('fecha sem mexer no pedido, e só o finalizado oferece avaliar', () => {
+    const onClose = jest.fn();
+    const onReview = jest.fn();
+
+    const finalizado = render(
+      <OrderSheet
+        detail={{ order: pedido('Pedido Finalizado'), items: itens }}
+        onClose={onClose}
+        onReview={onReview}
+      />,
+    );
+
+    const avaliar = finalizado.root
+      .findAllByType(Button)
+      .find((botao) => botao.props.title === 'Avaliar');
+
+    expect(avaliar).toBeDefined();
+    avaliar!.props.onPress();
+    expect(onReview).toHaveBeenCalledTimes(1);
+
+    finalizado.root
+      .findAllByProps({ accessibilityLabel: 'Fechar o pedido' })[0]
+      .props.onPress();
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    const pendente = render(
+      <OrderSheet
+        detail={{ order: pedido('PENDENTE'), items: itens }}
+        onClose={jest.fn()}
+        onReview={jest.fn()}
+      />,
+    );
+
+    expect(
+      pendente.root.findAllByType(Button).some((botao) => botao.props.title === 'Avaliar'),
+    ).toBe(false);
+    expect(texts(pendente)).toEqual(expect.arrayContaining(['Pendente']));
   });
 });
 

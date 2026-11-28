@@ -9,6 +9,7 @@ import {
   deactivateProduct,
   getActiveInvite,
   getMessagesByOrderForParticipant,
+  getOrderDetailsForBuyer,
   getOrders,
   getOrdersBySeller,
   getProducts,
@@ -149,6 +150,15 @@ export function useAppState() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chats, setChats] = useState<Chat[]>([]);
   const [sellerRating, setSellerRating] = useState({ media: 0, totalAvaliacoes: 0 });
+  // O pedido aberto no sheet, com os itens já lidos. Um só de cada vez: é um
+  // sheet, não uma pilha.
+  const [orderDetail, setOrderDetail] = useState<{
+    order: Order;
+    items: Awaited<ReturnType<typeof getOrderDetailsForBuyer>>;
+  } | null>(null);
+
+  const [orderDetailLoading, setOrderDetailLoading] = useState(false);
+
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
   const [reviewScore, setReviewScore] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
@@ -807,6 +817,31 @@ export function useAppState() {
     );
   }
 
+  // Os itens chegam antes de o sheet abrir, e não depois: um sheet que abre
+  // vazio e se fecha sozinho quando a consulta recusa é pior do que um que não
+  // abriu. `getOrderDetailsForBuyer` é quem confere que o pedido é de quem
+  // está pedindo -- pedido de outro morador não passa daqui.
+  async function openOrderDetail(order: Order) {
+    if (orderDetailLoading) return;
+
+    setOrderDetailLoading(true);
+
+    try {
+      const items = await getOrderDetailsForBuyer(current(), order.id);
+
+      setOrderDetail({ order, items });
+    } catch (error) {
+      setOrderDetail(null);
+      report('Não foi possível abrir o pedido', error, 'Tente de novo em instantes.');
+    } finally {
+      setOrderDetailLoading(false);
+    }
+  }
+
+  function closeOrderDetail() {
+    setOrderDetail(null);
+  }
+
   function openReview(order: Order) {
     setReviewOrder(order);
     setReviewScore(0);
@@ -909,6 +944,7 @@ export function useAppState() {
     editingProductId, setEditingProductId,
     recentSales, salesSummary, dailyRevenue, monthlyRevenue, monthlySales,
     selectedChat, chatMessages, chats, sellerRating,
+    orderDetail, orderDetailLoading, openOrderDetail, closeOrderDetail,
     reviewOrder, reviewScore, setReviewScore, reviewComment, setReviewComment,
     reviewSaving,
     loginEmail, setLoginEmail, loginPassword, setLoginPassword, loginError,

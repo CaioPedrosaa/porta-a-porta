@@ -8,7 +8,7 @@ import { spacing } from '../theme';
 import { resolveImage } from '../images/catalog';
 
 export function OrdersScreen({app, onShowcase}:{app:AppState; onShowcase:()=>void}){
- const {orders, products, openReview, add} = app;
+ const {orders, products, openReview, openOrderDetail, add} = app;
 
  return (
   <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
@@ -39,6 +39,8 @@ export function OrdersScreen({app, onShowcase}:{app:AppState; onShowcase:()=>voi
       lead="thumb"
       right={<StatusPill status={o.status}/>}
       last={i===orders.length-1}
+      accessibilityLabel={`Pedido ${o.id}, ${o.product}, de ${o.seller}`}
+      onPress={()=>openOrderDetail(o)}
       footer={
        <View style={{flexDirection:'row',alignItems:'center',gap:spacing.sm}}>
         <Price value={o.price} size="sm"/>
