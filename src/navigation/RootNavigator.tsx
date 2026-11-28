@@ -2,11 +2,14 @@ import React from 'react';
 import { View } from 'react-native';
 import {
   CommonActions,
+  DarkTheme,
+  DefaultTheme,
   NavigationContainer,
   StackActions,
   type NavigationState,
   type NavigatorScreenParams,
   type PartialState,
+  type Theme as NavigationTheme,
 } from '@react-navigation/native';
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -15,6 +18,7 @@ import { AppBar, TabBar, type Tab } from '../components';
 import type { Product } from '../data/types';
 import type { AppState } from '../data/useAppState';
 import type { Account } from '../database/session';
+import { toneColor, useTheme, type Theme } from '../theme';
 import {
   ChatScreen,
   ConversationScreen,
@@ -103,6 +107,41 @@ const HIDDEN_HEADER = { headerShown: false } as const;
 // tarefa, e são inconsistentes entre si: `Store` mostra "Lojas da vizinhança",
 // que é o destino da volta, enquanto `Residents` mostra "Moradores", que é a
 // tela atual. Não normalizar aqui -- mudar texto visível é decisão de produto.
+
+// O container pinta fundo, e sem `theme` ele pinta com o cinza fixo do
+// `DefaultTheme`, que não ouve `useColorScheme`: no dark isso dava texto branco
+// sobre cinza claro (Regra 5 e Regra 7). As cores vêm todas de `src/theme/`.
+//
+// É o `theme` que resolve, e não um `contentStyle` nas telas, porque
+// `colors.background` do container é lido em três lugares diferentes do
+// native-stack: o `contentStyle` padrão da tela
+// (`NativeStackView.native.tsx:497`), o `nativeContainerStyle`, que é o que
+// aparece *durante* o push (`:607`), e o `<Background>` do
+// `@react-navigation/elements` (`Background.tsx:21`), que fica atrás das safe
+// areas. Um `contentStyle` cobriria só o primeiro.
+//
+// O cast existe porque os tokens de chrome são `PlatformColor` -- objetos
+// opacos, não string -- e o react-navigation tipa `Theme['colors']` como
+// `string`. Em runtime os valores só vão para `backgroundColor` de um style,
+// que aceita `OpaqueColorValue`. A alternativa seria hex, que a Regra 4 proíbe.
+function toNavigationTheme(theme: Theme): NavigationTheme {
+  const base = theme.scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const tone = (name: Parameters<typeof toneColor>[1]) =>
+    toneColor(theme, name) as unknown as string;
+
+  return {
+    ...base,
+    dark: theme.scheme === 'dark',
+    colors: {
+      ...base.colors,
+      background: tone('surface2'),
+      card: tone('surface'),
+      text: tone('ink'),
+      border: tone('line'),
+      primary: tone('brand'),
+    },
+  };
+}
 
 function topRouteName(
   state: NavigationState | PartialState<NavigationState> | undefined
@@ -209,24 +248,28 @@ function HomeTab({ app, onOpenCart, onPickItem }: TreeProps) {
         )}
       </HomeStack.Screen>
 
+      {/* A barra fica fora do `if` do dado: uma rota sem o que mostrar ainda
+          tem de ter a seta, senão a pessoa fica presa numa tela em branco com
+          só o gesto do sistema para sair. O corpo vazio é o mínimo desta
+          rodada -- estado vazio desenhado é outra conversa. */}
       <HomeStack.Screen name="Store">
-        {({ navigation }) =>
-          app.selectedStore ? (
-            <Stacked
-              title="Lojas da vizinhança"
-              onBack={() => navigation.goBack()}
-              cartCount={app.cart.length}
-              onCart={onOpenCart}
-            >
+        {({ navigation }) => (
+          <Stacked
+            title="Lojas da vizinhança"
+            onBack={() => navigation.goBack()}
+            cartCount={app.cart.length}
+            onCart={onOpenCart}
+          >
+            {app.selectedStore ? (
               <StoreScreen
                 app={app}
                 store={app.selectedStore}
                 onPickItem={onPickItem}
                 onOpenCart={onOpenCart}
               />
-            </Stacked>
-          ) : null
-        }
+            ) : null}
+          </Stacked>
+        )}
       </HomeStack.Screen>
     </HomeStack.Navigator>
   );
@@ -238,18 +281,16 @@ function OrdersTab({ app, onOpenCart }: TreeProps) {
       <OrdersStack.Screen name="Orders">{() => <OrdersScreen app={app} />}</OrdersStack.Screen>
 
       <OrdersStack.Screen name="Review">
-        {({ navigation }) =>
-          app.reviewOrder ? (
-            <Stacked
-              title="Avaliar pedido"
-              onBack={() => navigation.goBack()}
-              cartCount={app.cart.length}
-              onCart={onOpenCart}
-            >
-              <ReviewScreen app={app} order={app.reviewOrder} />
-            </Stacked>
-          ) : null
-        }
+        {({ navigation }) => (
+          <Stacked
+            title="Avaliar pedido"
+            onBack={() => navigation.goBack()}
+            cartCount={app.cart.length}
+            onCart={onOpenCart}
+          >
+            {app.reviewOrder ? <ReviewScreen app={app} order={app.reviewOrder} /> : null}
+          </Stacked>
+        )}
       </OrdersStack.Screen>
     </OrdersStack.Navigator>
   );
@@ -360,11 +401,12 @@ function clearProductForm(app: AppState): void {
 // because there is nowhere to go from there.
 export function RootNavigator({ app, onOpenCart, onPickItem }: TreeProps) {
   const { account } = app;
+  const theme = useTheme();
 
   if (account && account.status !== 'CONFIRMADO') return <WaitingScreen app={app} />;
 
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer ref={navigationRef} theme={toNavigationTheme(theme)}>
       {account ? (
         <Tabs.Navigator screenOptions={HIDDEN_HEADER} tabBar={(props) => <AppTabBar {...props} />}>
           <Tabs.Screen name="home">

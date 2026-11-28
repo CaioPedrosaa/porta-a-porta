@@ -17,12 +17,31 @@ jest.mock('react-native-safe-area-context', () =>
   require('react-native-safe-area-context/jest/mock').default
 );
 
+import useColorScheme from 'react-native/Libraries/Utilities/useColorScheme';
+import { NavigationContainer } from '@react-navigation/native';
+
 import { AppBar, TabBar, Text } from '../components';
 import type { Chat, Order, Store } from '../data/types';
 import type { AppState } from '../data/useAppState';
 import type { Account } from '../database/session';
-import { RootNavigator, navigateToScreen, navigationRef } from '../navigation';
+import { RootNavigator, navigateToScreen, navigationRef, type TabKey } from '../navigation';
+import {
+  ChatScreen,
+  ConversationScreen,
+  HomeScreen,
+  LoginScreen,
+  OrdersScreen,
+  ProfileScreen,
+  ResidentsScreen,
+  ReviewScreen,
+  SellerDashboardScreen,
+  SellerProductFormScreen,
+  SellerProfileScreen,
+  StoreScreen,
+  WaitingScreen,
+} from '../screens';
 import { makeAppState } from '../screens/__tests__/fixture';
+import { colors } from '../theme/colors';
 
 function account(status: Account['status']): Account {
   return {
@@ -113,6 +132,14 @@ function backTitle(rendered: ReturnType<typeof create>): string | undefined {
 
 function hasTabBar(rendered: ReturnType<typeof create>): boolean {
   return rendered.root.findAllByType(TabBar).length > 0;
+}
+
+/** Os nomes das rotas na pilha de uma aba, de baixo para cima. */
+function stackOf(tab: TabKey): string[] {
+  const root = navigationRef.isReady() ? navigationRef.getRootState() : undefined;
+  const nested = root?.routes.find((route) => route.name === tab)?.state;
+
+  return nested ? nested.routes.map((route) => route.name) : [];
 }
 
 function pressBack(rendered: ReturnType<typeof create>): void {
@@ -338,5 +365,237 @@ describe('the product form cleans itself up on the way out', () => {
     tree = null;
 
     assertCleared(app);
+  });
+});
+
+// Ir para dentro empilha; ir para um destino que já está na pilha volta até
+// ele. O react-navigation 7 mudou o `navigate`: ele não volta mais sozinho,
+// empurra uma cópia -- e era isso que deixava o formulário salvo na pilha,
+// com a limpeza nunca rodando.
+describe('navigating to a destination already in the stack', () => {
+  it('pushes when the destination is not in the stack yet', () => {
+    mount(resident());
+
+    go('sellerProfile');
+    expect(stackOf('profile')).toEqual(['Profile', 'SellerProfile']);
+
+    go('sellerProductForm');
+    expect(stackOf('profile')).toEqual(['Profile', 'SellerProfile', 'SellerProductForm']);
+  });
+
+  // O caminho do `saveSellerProduct`: ele salva e vai para o perfil do
+  // vendedor, que está embaixo. O formulário tem de sair da pilha, senão a
+  // limpeza não roda e o gesto de voltar cai nele de novo.
+  it('comes back to the seller profile and takes the form out of the stack', () => {
+    const app = resident();
+
+    mount(app);
+    go('sellerProfile');
+    go('sellerProductForm');
+    go('sellerProfile');
+
+    expect(stackOf('profile')).toEqual(['Profile', 'SellerProfile']);
+    expect(app.setEditingProductId).toHaveBeenCalledWith(null);
+    expect(app.setProductTitle).toHaveBeenCalledWith('');
+  });
+
+  // O caminho do `submitReview`. Com a cópia empilhada, o gesto de voltar na
+  // lista de pedidos reentrava em `Review` já sem `reviewOrder`.
+  it('comes back to the orders list without leaving the review behind', () => {
+    mount(resident());
+
+    go('review');
+    expect(stackOf('orders')).toEqual(['Orders', 'Review']);
+
+    go('orders');
+    expect(stackOf('orders')).toEqual(['Orders']);
+  });
+
+  // O caminho do `closeStore`, que a loja vazia ainda chama ("Ver as lojas").
+  it('comes back to the showcase root without a second copy of it', () => {
+    mount(resident());
+
+    go('store');
+    expect(stackOf('home')).toEqual(['Home', 'Store']);
+
+    go('home');
+    expect(stackOf('home')).toEqual(['Home']);
+  });
+
+  it('comes back to the profile root from a screen stacked on it', () => {
+    mount(resident());
+
+    go('residents');
+    go('profile');
+
+    expect(stackOf('profile')).toEqual(['Profile']);
+  });
+
+  // Abrir outra loja estando numa não empilha duas lojas: a loja é uma tela
+  // só, que lê `selectedStore`.
+  it('stays on a single store screen when another store is opened', () => {
+    mount(resident());
+
+    go('store');
+    go('store');
+
+    expect(stackOf('home')).toEqual(['Home', 'Store']);
+  });
+});
+
+// Sem isto, trocar o componente de uma rota não derruba nenhum teste: o
+// título do back e a tab bar vêm do navegador, não da tela.
+describe('each route renders its own screen', () => {
+  const SCREEN_OF: Record<string, React.ElementType> = {
+    Home: HomeScreen,
+    Store: StoreScreen,
+    Orders: OrdersScreen,
+    Review: ReviewScreen,
+    Chat: ChatScreen,
+    Conversation: ConversationScreen,
+    Profile: ProfileScreen,
+    Residents: ResidentsScreen,
+    SellerProfile: SellerProfileScreen,
+    SellerDashboard: SellerDashboardScreen,
+    SellerProductForm: SellerProductFormScreen,
+  };
+
+  const STACKS: Record<TabKey, string[]> = {
+    home: ['Home', 'Store'],
+    orders: ['Orders', 'Review'],
+    chat: ['Chat', 'Conversation'],
+    profile: ['Profile', 'Residents', 'SellerProfile', 'SellerDashboard', 'SellerProductForm'],
+  };
+
+  const cases: [Parameters<typeof navigateToScreen>[0], TabKey][] = [
+    ['store', 'home'],
+    ['orders', 'orders'],
+    ['review', 'orders'],
+    ['chat', 'chat'],
+    ['conversation', 'chat'],
+    ['profile', 'profile'],
+    ['residents', 'profile'],
+    ['sellerProfile', 'profile'],
+    ['sellerDashboard', 'profile'],
+    ['sellerProductForm', 'profile'],
+  ];
+
+  // O que está na pilha está montado -- o native-stack mantém montada a tela
+  // de baixo, e é disso que a vitrine depende para voltar na posição. O que
+  // não está na pilha não pode aparecer.
+  it.each(cases)('%p renders the screen its route declares', (screen, tab) => {
+    const rendered = mount(resident());
+
+    go(screen);
+
+    const onStack = stackOf(tab);
+
+    expect(onStack.length).toBeGreaterThan(0);
+
+    for (const route of STACKS[tab]) {
+      expect({
+        route,
+        mounted: rendered.root.findAllByType(SCREEN_OF[route]).length,
+      }).toEqual({ route, mounted: onStack.includes(route) ? 1 : 0 });
+    }
+  });
+
+  it('the showcase root is the home screen and the login is the auth root', () => {
+    const vitrine = mount(resident());
+
+    expect(vitrine.root.findAllByType(HomeScreen)).toHaveLength(1);
+    expect(vitrine.root.findAllByType(LoginScreen)).toHaveLength(0);
+
+    act(() => {
+      tree?.unmount();
+    });
+
+    const entrada = mount(makeAppState());
+
+    expect(entrada.root.findAllByType(LoginScreen)).toHaveLength(1);
+    expect(entrada.root.findAllByType(HomeScreen)).toHaveLength(0);
+
+    act(() => {
+      tree?.unmount();
+    });
+
+    const espera = mount(makeAppState({ account: account('PENDENTE') }));
+
+    expect(espera.root.findAllByType(WaitingScreen)).toHaveLength(1);
+    expect(espera.root.findAllByType(LoginScreen)).toHaveLength(0);
+  });
+});
+
+// A regressão que o Mateus viu no simulador: sem `theme`, o container pinta
+// o fundo de todas as telas com o cinza fixo do DefaultTheme, que não segue
+// o esquema do sistema -- texto branco sobre cinza claro no dark.
+describe('the navigation theme follows the app theme', () => {
+  function navigationTheme(rendered: ReturnType<typeof create>) {
+    return rendered.root.findByType(NavigationContainer).props.theme;
+  }
+
+  afterEach(() => {
+    (useColorScheme as jest.Mock).mockReturnValue('light');
+  });
+
+  it('takes its background from the app tokens, not from the library default', () => {
+    const rendered = mount(resident());
+
+    expect(navigationTheme(rendered).colors.background).toBe(colors.surface2);
+    expect(navigationTheme(rendered).colors.card).toBe(colors.surface);
+    expect(navigationTheme(rendered).colors.text).toBe(colors.ink);
+    expect(navigationTheme(rendered).colors.border).toBe(colors.line);
+  });
+
+  it('says it is dark when the system is dark', () => {
+    (useColorScheme as jest.Mock).mockReturnValue('light');
+
+    const claro = mount(resident());
+    expect(navigationTheme(claro).dark).toBe(false);
+
+    act(() => {
+      tree?.unmount();
+    });
+
+    (useColorScheme as jest.Mock).mockReturnValue('dark');
+
+    const escuro = mount(resident());
+    expect(navigationTheme(escuro).dark).toBe(true);
+  });
+
+  it('keeps the authentication stack and the tabs on the same theme', () => {
+    const entrada = mount(makeAppState());
+
+    expect(navigationTheme(entrada).colors.background).toBe(colors.surface2);
+  });
+});
+
+// Uma rota empilhada sem o dado que ela mostra não pode virar beco sem saída:
+// a barra e a seta continuam lá, mesmo que o corpo fique vazio.
+describe('a stacked route without its data is still escapable', () => {
+  it('the store keeps its bar and its chevron without a selected store', () => {
+    const rendered = mount(resident({ selectedStore: null }));
+
+    go('store');
+
+    expect(backTitle(rendered)).toBe('Lojas da vizinhança');
+    expect(rendered.root.findAllByType(StoreScreen)).toHaveLength(0);
+
+    pressBack(rendered);
+
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Home');
+  });
+
+  it('the review keeps its bar and its chevron without an order', () => {
+    const rendered = mount(resident({ reviewOrder: null }));
+
+    go('review');
+
+    expect(backTitle(rendered)).toBe('Avaliar pedido');
+    expect(rendered.root.findAllByType(ReviewScreen)).toHaveLength(0);
+
+    pressBack(rendered);
+
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Orders');
   });
 });

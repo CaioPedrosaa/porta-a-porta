@@ -26,7 +26,7 @@ type Target = { tab: TabKey; route: string } | { route: string };
 // `pending` and `cart` are missing on purpose. The waiting screen is not a
 // route -- it is what the tree renders while the account is unconfirmed -- and
 // the cart is a sheet, not a destination.
-const TARGETS: Partial<Record<Screen, Target>> = {
+const TARGETS = {
   login: { route: 'Login' },
   invite: { route: 'Invite' },
   signup: { route: 'Signup' },
@@ -45,24 +45,58 @@ const TARGETS: Partial<Record<Screen, Target>> = {
   sellerProfile: { tab: 'profile', route: 'SellerProfile' },
   sellerDashboard: { tab: 'profile', route: 'SellerDashboard' },
   sellerProductForm: { tab: 'profile', route: 'SellerProductForm' },
-};
+} satisfies Partial<Record<Screen, Target>>;
+
+// Toda chave que alguém pode pedir, e só elas: `cart` e `pending` não estão em
+// `TARGETS`, então `setScreen('cart')` não compila em vez de não fazer nada.
+export type RoutableScreen = keyof typeof TARGETS;
 
 // The action is dispatched instead of calling the typed `navigate` helper: one
 // ref serves two trees (the authentication stack and the tabs), and the action
 // is the only form that does not need a param list covering both.
 //
-// `initial: false` is what makes the back arrow have somewhere to go. Without
-// it, a nested navigate leaves the tab's stack holding the target alone, and
-// going back from the dashboard would leave the Perfil tab altogether instead
-// of landing on the profile.
-export function navigateToScreen(screen: Screen): void {
+// The two flags on the nested params are both load-bearing, in opposite
+// directions:
+//
+// - `initial: false` is what makes the back arrow have somewhere to go the
+//   first time a tab is entered. Without it the tab's stack holds the target
+//   alone, and going back from the dashboard leaves the Perfil tab entirely
+//   instead of landing on the profile.
+// - `pop: true` is what keeps a destination that is already in the stack from
+//   being pushed a second time. React Navigation 7 changed `navigate`: it no
+//   longer walks back to an existing entry, it pushes a copy, and `pop` is the
+//   flag that asks for the old behaviour (`StackRouter.tsx:391` and `:425`).
+//   Without it, saving a product left `SellerProductForm` in the stack under
+//   `SellerProfile`, so the form's cleanup never ran and the next "Novo
+//   produto" opened with the last one's text -- and "Ver as lojas" left the
+//   showcase stacked as `[Home, Store, Home]`.
+//
+// The router makes the push-or-return decision itself, from its own state. Doing
+// it here would mean reading the stack before every navigation and keeping a
+// second copy of what the navigator already knows.
+export function navigateToScreen(screen: RoutableScreen): void {
   const target = TARGETS[screen];
 
-  if (!target || !navigationRef.isReady()) return;
+  if (!navigationRef.isReady()) {
+    // Nenhum caminho do app cai aqui hoje -- quem navega já tem a árvore
+    // montada -- mas um drop silencioso é bug invisível. Só o nome da rota: a
+    // Regra 9 vale também para log de desenvolvimento.
+    if (__DEV__) {
+      console.warn(
+        `[navigation] "${screen}" foi pedido antes de o navegador estar pronto e nada aconteceu.`
+      );
+    }
+
+    return;
+  }
 
   navigationRef.dispatch(
     'tab' in target
-      ? CommonActions.navigate(target.tab, { screen: target.route, initial: false })
+      ? CommonActions.navigate(target.tab, {
+          screen: target.route,
+          initial: false,
+          pop: true,
+        })
       : CommonActions.navigate(target.route)
   );
 }
