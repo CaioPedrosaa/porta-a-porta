@@ -120,72 +120,74 @@ export async function seedDatabase(): Promise<void> {
   // creates, so nobody was invented, and one of them is the manager, which is
   // the app's own point that the same person buys and sells (DESIGN.md
   // section 5).
+  // A foto viaja como chave, não como URL: o arquivo mora em assets/ e
+  // src/images/catalog.ts resolve a chave na hora de desenhar. Antes quatro
+  // destes apontavam para o Unsplash, o que punha a vitrine na mão da rede no
+  // dia da apresentação -- exatamente o 404 que o comentário logo abaixo dizia
+  // querer evitar.
   const produtos = [
     {
       vendedor: 'roberta@email.com',
       titulo: 'Misto Quente',
       descricao: 'Misto quente artesanal',
       preco: 29.5,
-      foto: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=600',
+      foto: 'misto-quente',
     },
     {
       vendedor: 'roberta@email.com',
       titulo: 'Hamburguer Duplo',
       descricao: 'Hambúrguer artesanal',
       preco: 39.9,
-      foto: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600',
+      foto: 'hamburguer-duplo',
     },
     {
       vendedor: 'roberta@email.com',
       titulo: 'Bolo de Chocolate',
       descricao: 'Bolo de chocolate caseiro',
       preco: 25,
-      foto: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600',
+      foto: 'bolo-chocolate',
     },
     {
       vendedor: 'roberta@email.com',
       titulo: 'Suco Natural 1L',
       descricao: 'Suco natural de frutas',
       preco: 12,
-      foto: 'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=600',
+      foto: 'suco-natural',
     },
-    // Sem foto de propósito: na tela isso vira o placeholder tingido por
-    // categoria do DESIGN.md seção 6, que é melhor do que uma URL inventada
-    // que pode responder 404 no dia da apresentação.
     {
       vendedor: 'caio@email.com',
       titulo: 'Coxinha de frango (6un)',
       descricao: 'Massa caseira, recheio de frango desfiado com catupiry',
       preco: 24,
-      foto: null,
+      foto: 'coxinha',
     },
     {
       vendedor: 'caio@email.com',
       titulo: 'Marmita executiva',
       descricao: 'Arroz, feijão, salada e a proteína do dia',
       preco: 22,
-      foto: null,
+      foto: 'marmita',
     },
     {
       vendedor: 'caio@email.com',
       titulo: 'Pão de fermentação natural',
       descricao: 'Fornada do dia, 700g',
       preco: 28,
-      foto: null,
+      foto: 'pao-fermentacao',
     },
     {
       vendedor: 'davi@email.com',
       titulo: 'Brigadeiro gourmet (12un)',
       descricao: 'Chocolate belga e granulado crocante',
       preco: 32,
-      foto: null,
+      foto: 'brigadeiro',
     },
     {
       vendedor: 'davi@email.com',
       titulo: 'Café coado 500ml',
       descricao: 'Grão moído na hora, sem açúcar',
       preco: 10,
-      foto: null,
+      foto: 'cafe-coado',
     },
   ];
 
