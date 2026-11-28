@@ -2,11 +2,4 @@
 // data layer imports `./routes` directly on purpose -- see the note on that
 // import in `src/data/useAppState.ts`.
 export { RootNavigator } from './RootNavigator';
-export {
-  navigateToScreen,
-  navigationRef,
-  type ParamlessScreen,
-  type RoutableScreen,
-  type ScreenParams,
-  type TabKey,
-} from './routes';
+export { navigateToScreen, navigationRef, type RoutableScreen, type TabKey } from './routes';
