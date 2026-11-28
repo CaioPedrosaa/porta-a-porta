@@ -191,6 +191,17 @@ export const migrations: MigrationStep[] = [
       }
     },
   },
+  {
+    version: 4,
+    name: 'loja ganha foto',
+    // A vitrine listava nome, unidade, contagem e nota, e nada mais: não havia
+    // onde guardar a foto de uma loja. ALTER TABLE ADD COLUMN é barato no
+    // SQLite (reescreve só o cabeçalho) e a coluna nasce NULL, que é
+    // exatamente o que um morador sem foto tem que ter.
+    up: async (db) => {
+      await db.execAsync('ALTER TABLE usuario ADD COLUMN foto_url TEXT;');
+    },
+  },
 ];
 
 export const LATEST_VERSION = migrations[migrations.length - 1].version;
