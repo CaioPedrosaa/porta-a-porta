@@ -9,6 +9,7 @@ import {
   deactivateProduct,
   getActiveInvite,
   getMessagesByOrderForParticipant,
+  getOrderDetailsForBuyer,
   getOrders,
   getOrdersBySeller,
   getProducts,
@@ -46,6 +47,11 @@ import { initializeDatabase, seedDatabase } from '../database/setup';
 // needs a value from here, that would be a real cycle. The leaf module is the
 // data layer's door (see `src/navigation/index.ts`).
 import { navigateToScreen } from '../navigation/routes';
+// Mesmo motivo do import acima: o módulo-folha, não a barrica. `formatBRL` é
+// função pura e mora com o `Price` porque a moeda e o algarismo tabular
+// viajam juntos (comentário em `lib/format.ts`); aqui ela escreve o total
+// dentro do alerta de confirmação.
+import { formatBRL } from '../components/Price';
 
 import type {
   Chat,
@@ -144,6 +150,15 @@ export function useAppState() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chats, setChats] = useState<Chat[]>([]);
   const [sellerRating, setSellerRating] = useState({ media: 0, totalAvaliacoes: 0 });
+  // O pedido aberto no sheet, com os itens já lidos. Um só de cada vez: é um
+  // sheet, não uma pilha.
+  const [orderDetail, setOrderDetail] = useState<{
+    order: Order;
+    items: Awaited<ReturnType<typeof getOrderDetailsForBuyer>>;
+  } | null>(null);
+
+  const [orderDetailLoading, setOrderDetailLoading] = useState(false);
+
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
   const [reviewScore, setReviewScore] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
@@ -767,12 +782,64 @@ export function useAppState() {
       await loadChats(session);
 
       setCart([]);
+
+      // A pilha da Vitrine volta para a raiz antes de a pessoa sair dela: a
+      // tela de revisão fica embaixo, e sem este passo tocar a aba Vitrine
+      // depois do pedido cairia de volta nela, agora com o carrinho vazio.
+      navigateToScreen('home');
       navigateToScreen('orders');
 
       Alert.alert('Pedido realizado', `Pedido #${pedidoId} salvo no banco.`);
     } catch (error) {
       report('Erro', error, 'Não foi possível salvar o pedido.');
     }
+  }
+
+  // O pedido chega para um vizinho e o app não tem como desfazê-lo: o alerta é
+  // a última parada, com o que vai ser pedido escrito nele. Carrinho vazio cai
+  // direto no `checkout`, que é quem já sabe dizer isso.
+  function confirmCheckout() {
+    if (!cart.length) {
+      void checkout();
+      return;
+    }
+
+    const total = cart.reduce((soma, produto) => soma + produto.price, 0);
+
+    Alert.alert(
+      'Confirmar pedido?',
+      `${cart.length} ${cart.length === 1 ? 'item' : 'itens'}, ${formatBRL(total)}. ` +
+        'O vizinho recebe o pedido e a entrega é combinada pelo chat.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Confirmar', onPress: () => void checkout() },
+      ]
+    );
+  }
+
+  // Os itens chegam antes de o sheet abrir, e não depois: um sheet que abre
+  // vazio e se fecha sozinho quando a consulta recusa é pior do que um que não
+  // abriu. `getOrderDetailsForBuyer` é quem confere que o pedido é de quem
+  // está pedindo -- pedido de outro morador não passa daqui.
+  async function openOrderDetail(order: Order) {
+    if (orderDetailLoading) return;
+
+    setOrderDetailLoading(true);
+
+    try {
+      const items = await getOrderDetailsForBuyer(current(), order.id);
+
+      setOrderDetail({ order, items });
+    } catch (error) {
+      setOrderDetail(null);
+      report('Não foi possível abrir o pedido', error, 'Tente de novo em instantes.');
+    } finally {
+      setOrderDetailLoading(false);
+    }
+  }
+
+  function closeOrderDetail() {
+    setOrderDetail(null);
   }
 
   function openReview(order: Order) {
@@ -877,6 +944,7 @@ export function useAppState() {
     editingProductId, setEditingProductId,
     recentSales, salesSummary, dailyRevenue, monthlyRevenue, monthlySales,
     selectedChat, chatMessages, chats, sellerRating,
+    orderDetail, orderDetailLoading, openOrderDetail, closeOrderDetail,
     reviewOrder, reviewScore, setReviewScore, reviewComment, setReviewComment,
     reviewSaving,
     loginEmail, setLoginEmail, loginPassword, setLoginPassword, loginError,
@@ -892,7 +960,7 @@ export function useAppState() {
     loadSellerOrders, loadSellerProducts, saveSellerProduct,
     handleDeactivateSellerProduct, openReview, submitReview, loadChats,
     openSellerConversation, loadConversation, loadSellerSummary,
-    add, checkout, advance, handleSendMessage,
+    add, checkout, confirmCheckout, advance, handleSendMessage,
   };
 }
 

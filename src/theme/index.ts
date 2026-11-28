@@ -1,13 +1,15 @@
 import { useColorScheme, type ColorValue } from 'react-native';
 
 import { brand } from './brand';
-import { colors } from './colors';
+import { chromeFor } from './colors';
 import {
+  appBarHeight,
   hairline,
   indent,
   motion,
   radius,
   spacing,
+  titleTop,
   touchTarget,
   type,
   typeInk,
@@ -20,6 +22,7 @@ export { contrast, contrastPairs, type ContrastPair } from './contrast';
 export { type TypeRole, type BodyWeight } from './tokens';
 export { weight, fontsToLoad } from './tokens';
 export { indent, spacing, radius, touchTarget, hairline, motion, type as typeScale };
+export { appBarHeight, titleTop };
 
 // useColorScheme() is called inside the hook instead of read once: on Android
 // PlatformColor does not re-evaluate on its own when the theme changes, and
@@ -28,7 +31,7 @@ export function useTheme() {
   const scheme: Scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
 
   return {
-    colors,
+    colors: chromeFor(scheme),
     ...brand[scheme],
     spacing,
     type,
@@ -37,6 +40,8 @@ export function useTheme() {
     hairline,
     indent,
     touchTarget,
+    appBarHeight,
+    titleTop,
     motion,
     scheme,
   };

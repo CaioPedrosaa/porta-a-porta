@@ -26,17 +26,19 @@ import {
 import { radius, spacing, touchTarget, useTheme } from './src/theme';
 import { useAppState } from './src/data/useAppState';
 import { RootNavigator, navigateToScreen } from './src/navigation';
+import { OrderSheet } from './src/screens';
 import type { Product } from './src/data/types';
 import { resolveImage } from './src/images/catalog';
 
 // The view alone, and less of it every time: where you go is decided by the
 // navigator in `src/navigation/`, and what the app knows lives in
-// `useAppState`. What is left here are the two sheets -- the item's and the
-// cart's -- because a sheet is not a route: you come in, check and leave
-// without leaving where you were (DESIGN.md section 12.7).
+// `useAppState`. What is left here are the three sheets -- the item's, the
+// cart's and an order's -- because a sheet is not a route: you come in, check
+// and leave without leaving where you were (DESIGN.md section 12.7). The
+// order's body lives in `OrderSheet`; what is here is the modal around it.
 export default function App(){
  const app = useAppState();
- const { booting, cart, add, checkout } = app;
+ const { booting, cart, add, orderDetail, closeOrderDetail, openReview } = app;
  const t = useTheme();
  const [cartOpen,setCartOpen] = React.useState(false);
  const [sheetItem,setSheetItem] = React.useState<Product|null>(null);
@@ -202,11 +204,39 @@ export default function App(){
          <Price value={cart.reduce((a,p)=>a+p.price,0)} size="total"/>
         </View>
 
-        <Button title="Finalizar pedido" wide onPress={()=>{setCartOpen(false);checkout();}}/>
+        {/* O sheet não finaliza mais nada: ele leva para a revisão, que é
+            onde o pedido é confirmado (DESIGN.md 12.8). */}
+        <Button
+         title="Revisar pedido"
+         wide
+         onPress={()=>{setCartOpen(false);navigateToScreen('checkout');}}
+        />
        </View>
       }
      </ScrollView>
      </SafeAreaView>
+    </Modal>
+
+    {/* O detalhe de um pedido, aberto pela linha da aba Pedidos. */}
+    <Modal
+     visible={orderDetail!==null}
+     animationType="slide"
+     presentationStyle="pageSheet"
+     onRequestClose={closeOrderDetail}
+    >
+     {orderDetail&&
+      <OrderSheet
+       detail={orderDetail}
+       onClose={closeOrderDetail}
+       onReview={()=>{
+        // Fecha antes de navegar: a tela de avaliação é da aba Pedidos, que
+        // está embaixo deste sheet -- navegar sem fechar deixaria o sheet por
+        // cima dela.
+        closeOrderDetail();
+        openReview(orderDetail.order);
+       }}
+      />
+     }
     </Modal>
 
    </SafeAreaView>

@@ -14,7 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: jest.fn(() => 'light'),
 }));
 
-import { ChatScreen, ConversationScreen, HomeScreen, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, StoreScreen, WaitingScreen } from '..';
+import { ChatScreen, CheckoutScreen, ConversationScreen, HomeScreen, OrderSheet, InviteScreen, LoginScreen, OrdersScreen, ProfileScreen, ResidentsScreen, ReviewScreen, SellerDashboardScreen, SellerProductFormScreen, SellerProfileScreen, SignupScreen, StoreScreen, WaitingScreen } from '..';
 import { Button, ListRow } from '../../components';
 import type { Account } from '../../database/session';
 import { makeAppState } from './fixture';
@@ -207,6 +207,16 @@ describe('orders screen renders with an empty AppState', () => {
     buttons[0].props.onPress();
     expect(app.openReview).toHaveBeenCalledWith(finished);
 
+    // A linha inteira abre o sheet de detalhe; os botões do rodapé continuam
+    // sendo atalhos e não são afetados por isso.
+    const linha = tree.root
+      .findAllByType(ListRow)
+      .find((row) => row.props.accessibilityLabel?.startsWith('Pedido 12'));
+
+    expect(linha).toBeDefined();
+    linha!.props.onPress();
+    expect(app.openOrderDetail).toHaveBeenCalledWith(finished);
+
     // "Peça de novo" adds the first item of the order, matched by product name.
     buttons[1].props.onPress();
     expect(app.add).toHaveBeenCalledWith(bolo);
@@ -222,9 +232,191 @@ describe('orders screen renders with an empty AppState', () => {
   });
 });
 
+describe('order sheet', () => {
+  const pedido = (status: string) => ({
+    id: 12,
+    seller: 'Caio Matos',
+    sellerId: 3,
+    product: 'Coxinha de frango (6un) + Marmita executiva',
+    price: 52,
+    image: '',
+    status,
+    orderedAt: '2026-11-26T17:30:00.000Z',
+  });
+
+  const itens = [
+    {
+      produto_id: 5,
+      titulo: 'Coxinha de frango (6un)',
+      quantidade: 2,
+      preco_unitario: 12,
+      subtotal: 24,
+      vendedor_id: 3,
+      nome_vendedor: 'Caio Matos',
+    },
+    {
+      produto_id: 6,
+      titulo: 'Marmita executiva',
+      quantidade: 1,
+      preco_unitario: 28,
+      subtotal: 28,
+      vendedor_id: 3,
+      nome_vendedor: 'Caio Matos',
+    },
+  ];
+
+  it('abre a conta do pedido: item, quantidade, preço unitário e total', () => {
+    const tree = render(
+      <OrderSheet
+        detail={{ order: pedido('Pedido Finalizado'), items: itens }}
+        onClose={jest.fn()}
+        onReview={jest.fn()}
+      />,
+    );
+    const linhas = texts(tree);
+
+    expect(linhas).toEqual(
+      expect.arrayContaining([
+        'Pedido #12',
+        'Caio Matos',
+        'Finalizado',
+        '2 itens',
+        'Coxinha de frango (6un)',
+        'Marmita executiva',
+        'Total',
+      ]),
+    );
+
+    // A conta aberta -- duas a doze -- e a soma, que bate com o preço da linha.
+    expect(linhas.some((linha) => linha.includes('2 ×') && linha.includes('12,00'))).toBe(true);
+    expect(linhas.some((linha) => linha.includes('52,00'))).toBe(true);
+    expect(linhas.some((linha) => linha.includes('26/11/2026'))).toBe(true);
+  });
+
+  it('fecha sem mexer no pedido, e só o finalizado oferece avaliar', () => {
+    const onClose = jest.fn();
+    const onReview = jest.fn();
+
+    const finalizado = render(
+      <OrderSheet
+        detail={{ order: pedido('Pedido Finalizado'), items: itens }}
+        onClose={onClose}
+        onReview={onReview}
+      />,
+    );
+
+    const avaliar = finalizado.root
+      .findAllByType(Button)
+      .find((botao) => botao.props.title === 'Avaliar');
+
+    expect(avaliar).toBeDefined();
+    avaliar!.props.onPress();
+    expect(onReview).toHaveBeenCalledTimes(1);
+
+    finalizado.root
+      .findAllByProps({ accessibilityLabel: 'Fechar o pedido' })[0]
+      .props.onPress();
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    const pendente = render(
+      <OrderSheet
+        detail={{ order: pedido('PENDENTE'), items: itens }}
+        onClose={jest.fn()}
+        onReview={jest.fn()}
+      />,
+    );
+
+    expect(
+      pendente.root.findAllByType(Button).some((botao) => botao.props.title === 'Avaliar'),
+    ).toBe(false);
+    expect(texts(pendente)).toEqual(expect.arrayContaining(['Pendente']));
+  });
+});
+
+describe('checkout screen', () => {
+  const item = (id: number, name: string, seller: string, price: number) => ({
+    id,
+    seller,
+    sellerId: id,
+    name,
+    price,
+    image: '',
+  });
+
+  it('lista o que vai ser pedido, soma o total e confirma', () => {
+    const app = makeAppState({
+      cart: [
+        item(1, 'Coxinha de frango (6un)', 'Caio Matos', 24),
+        item(2, 'Pizza calabresa', 'Marina Alves', 46.5),
+      ],
+    });
+
+    const tree = render(<CheckoutScreen app={app} onShowcase={jest.fn()} />);
+    const linhas = texts(tree);
+
+    expect(linhas).toEqual(
+      expect.arrayContaining([
+        '2 itens',
+        'Coxinha de frango (6un)',
+        'Caio Matos',
+        'Pizza calabresa',
+        'Marina Alves',
+        'Total',
+        'Confirmar pedido',
+      ]),
+    );
+
+    // Dois vendedores no carrinho: a tela nomeia os dois.
+    expect(
+      linhas.some((linha) => linha.includes('Caio Matos') && linha.includes('Marina Alves')),
+    ).toBe(true);
+    // O total é a soma, formatada em real.
+    expect(linhas.some((linha) => linha.includes('70,50'))).toBe(true);
+
+    // Nada foi pedido só por abrir a tela.
+    expect(app.confirmCheckout).not.toHaveBeenCalled();
+    expect(app.checkout).not.toHaveBeenCalled();
+
+    tree.root
+      .findAllByType(Button)
+      .find((botao) => botao.props.title === 'Confirmar pedido')!
+      .props.onPress();
+
+    // O botão pede a confirmação; quem salva é o `checkout`, depois do alerta.
+    expect(app.confirmCheckout).toHaveBeenCalledTimes(1);
+    expect(app.checkout).not.toHaveBeenCalled();
+  });
+
+  it('com um vendedor só, nomeia o vizinho', () => {
+    const app = makeAppState({ cart: [item(1, 'Gyoza (6un)', 'Helena Prado', 28)] });
+    const linhas = texts(render(<CheckoutScreen app={app} onShowcase={jest.fn()} />));
+
+    expect(linhas).toEqual(expect.arrayContaining(['1 item']));
+    expect(linhas.some((linha) => linha.includes('quem preparou: Helena Prado'))).toBe(true);
+  });
+
+  it('com o carrinho vazio nao oferece confirmar, oferece a vitrine', () => {
+    const onShowcase = jest.fn();
+    const app = makeAppState();
+    const tree = render(<CheckoutScreen app={app} onShowcase={onShowcase} />);
+
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Não há nada para revisar']));
+    expect(
+      tree.root.findAllByType(Button).some((botao) => botao.props.title === 'Confirmar pedido'),
+    ).toBe(false);
+
+    tree.root.findByType(Button).props.onPress();
+    expect(onShowcase).toHaveBeenCalledTimes(1);
+    expect(app.confirmCheckout).not.toHaveBeenCalled();
+  });
+});
+
 describe('profile screen renders with an empty AppState', () => {
   const rowTitled = (tree: ReturnType<typeof create>, title: string) =>
     tree.root.findAllByType(ListRow).find((row) => row.props.title === title);
+
+  const buttonTitled = (tree: ReturnType<typeof create>, title: string) =>
+    tree.root.findAllByType(Button).find((button) => button.props.title === title);
 
   it('ProfileScreen', () => {
     const conta = account('CONFIRMADO');
@@ -267,7 +459,22 @@ describe('profile screen renders with an empty AppState', () => {
     expect(onSellerDashboard).toHaveBeenCalledTimes(1);
     expect(app.loadSellerSummary).toHaveBeenCalledTimes(1);
 
-    rowTitled(tree, 'Sair da conta')!.props.onPress();
+    // Sair saiu da lista e virou o botão destrutivo do pé da tela: vermelho
+    // (`danger`) e centralizado. Como linha ele ficava igual a "Perfil de
+    // vendedor", que só navega.
+    expect(rowTitled(tree, 'Sair da conta')).toBeUndefined();
+
+    const sair = buttonTitled(tree, 'Sair da conta');
+
+    expect(sair).toBeDefined();
+    expect(sair!.props.variant).toBe('danger');
+    expect(sair!.props.wide).toBeFalsy();
+    // Centralizado pelo proprio botao: o `Button` declara alignSelf
+    // 'flex-start' quando nao e `wide`, e alignSelf vence o alignItems do pai
+    // -- com o pai centralizando, ele saia colado na esquerda.
+    expect(sair!.props.style).toMatchObject({ alignSelf: 'center' });
+
+    sair!.props.onPress();
     expect(app.confirmSignOut).toHaveBeenCalledTimes(1);
 
     const sindico = makeAppState({ account: conta, isSindico: true });

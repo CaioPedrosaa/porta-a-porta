@@ -77,6 +77,7 @@ export type Screen =
   // After it does.
   | 'home'
   | 'store'
+  | 'checkout'
   | 'orders'
   | 'cart'
   | 'profile'

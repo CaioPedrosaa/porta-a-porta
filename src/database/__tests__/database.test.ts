@@ -101,6 +101,11 @@ test('3. Deve verificar os dados antes de evitar duplicações', async () => {
     { id: 1, titulo: 'Misto Quente', status: 'ATIVO' },
   ]);
 
+  // O que o expo-sqlite devolve de verdade num runAsync. O seed lê o
+  // `changes` do pedido de demonstração para saber se chegou a inserir, e um
+  // mock que devolve undefined fingiria uma API que não existe.
+  mockDatabase.runAsync.mockResolvedValue({ changes: 1, lastInsertRowId: 1 });
+
   await seedDatabase();
 
   expect(mockDatabase.getFirstAsync).toHaveBeenCalled();
