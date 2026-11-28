@@ -182,7 +182,7 @@ function AppTabBar({ state, navigation }: BottomTabBarProps) {
           return;
         }
 
-        navigation.dispatch({ ...CommonActions.navigate({ name: key }), target: state.key });
+        navigation.dispatch({ ...CommonActions.navigate(key), target: state.key });
       }}
     />
   );
