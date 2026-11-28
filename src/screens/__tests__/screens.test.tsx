@@ -60,20 +60,20 @@ describe('pre-session screens render with an empty AppState', () => {
   });
 
   it('InviteScreen', () => {
-    const tree = render(<InviteScreen app={makeAppState({ screen: 'invite' })} />);
+    const tree = render(<InviteScreen app={makeAppState()} />);
 
     expect(tree.toJSON()).not.toBeNull();
   });
 
   it('SignupScreen', () => {
-    const tree = render(<SignupScreen app={makeAppState({ screen: 'signup' })} />);
+    const tree = render(<SignupScreen app={makeAppState()} />);
 
     expect(tree.toJSON()).not.toBeNull();
   });
 
   it('WaitingScreen, awaiting confirmation', () => {
     const tree = render(
-      <WaitingScreen app={makeAppState({ screen: 'pending', account: account('PENDENTE') })} />,
+      <WaitingScreen app={makeAppState({ account: account('PENDENTE') })} />,
     );
 
     expect(tree.toJSON()).not.toBeNull();
@@ -81,14 +81,14 @@ describe('pre-session screens render with an empty AppState', () => {
 
   it('WaitingScreen, refused', () => {
     const tree = render(
-      <WaitingScreen app={makeAppState({ screen: 'pending', account: account('RECUSADO') })} />,
+      <WaitingScreen app={makeAppState({ account: account('RECUSADO') })} />,
     );
 
     expect(tree.toJSON()).not.toBeNull();
   });
 
   it('WaitingScreen renders nothing without an account', () => {
-    const tree = render(<WaitingScreen app={makeAppState({ screen: 'pending' })} />);
+    const tree = render(<WaitingScreen app={makeAppState()} />);
 
     expect(tree.toJSON()).toBeNull();
   });
@@ -96,7 +96,7 @@ describe('pre-session screens render with an empty AppState', () => {
 
 describe('seller screens render with an empty AppState', () => {
   it('SellerProductFormScreen', () => {
-    const app = makeAppState({ screen: 'sellerProductForm' });
+    const app = makeAppState();
     const tree = render(<SellerProductFormScreen app={app} />);
 
     expect(texts(tree)).toEqual(
@@ -108,7 +108,7 @@ describe('seller screens render with an empty AppState', () => {
     expect(app.saveSellerProduct).toHaveBeenCalledTimes(1);
 
     const editing = render(
-      <SellerProductFormScreen app={makeAppState({ screen: 'sellerProductForm', editingProductId: 7 })} />,
+      <SellerProductFormScreen app={makeAppState({ editingProductId: 7 })} />,
     );
     expect(texts(editing)).toContain('Salvar alterações');
     expect(texts(editing)).not.toContain('Cadastrar produto');
@@ -118,7 +118,7 @@ describe('seller screens render with an empty AppState', () => {
 describe('chat screens render with an empty AppState', () => {
   it('ChatScreen', () => {
     const conversa = { id: 3, pedidoId: 12, name: 'Marta Souza', preview: 'Já saiu do forno', time: '14:05' };
-    const app = makeAppState({ screen: 'chat', chats: [conversa] });
+    const app = makeAppState({ chats: [conversa] });
     const tree = render(<ChatScreen app={app} />);
 
     expect(texts(tree)).toEqual(
@@ -134,7 +134,7 @@ describe('chat screens render with an empty AppState', () => {
     tree.root.findByType(ListRow).props.onPress();
     expect(app.loadConversation).toHaveBeenCalledWith(conversa);
 
-    const empty = render(<ChatScreen app={makeAppState({ screen: 'chat' })} />);
+    const empty = render(<ChatScreen app={makeAppState()} />);
     expect(texts(empty)).toEqual(
       expect.arrayContaining(['Nenhuma conversa ainda', 'Cada pedido abre uma conversa com quem cozinhou.']),
     );
@@ -154,7 +154,6 @@ describe('conversation screen renders with an empty AppState', () => {
 
   it('ConversationScreen', () => {
     const app = makeAppState({
-      screen: 'conversation',
       selectedChat: chat,
       currentUserId: 1,
       chatMessages: [msg(1, 1, 'Pode deixar na portaria?'), msg(2, 2, 'Pode sim')],
@@ -169,7 +168,7 @@ describe('conversation screen renders with an empty AppState', () => {
     expect(send.props.accessibilityLabel).toBe('Enviar mensagem');
     expect(send.props.disabled).toBe(true);
 
-    const drafted = makeAppState({ screen: 'conversation', selectedChat: chat, message: 'Obrigado' });
+    const drafted = makeAppState({ selectedChat: chat, message: 'Obrigado' });
     const withDraft = render(<ConversationScreen app={drafted} />);
     const sendDraft = withDraft.root.findByType(Button);
     expect(sendDraft.props.disabled).toBe(false);
@@ -194,7 +193,7 @@ describe('orders screen renders with an empty AppState', () => {
   it('OrdersScreen', () => {
     const finished = order(12, 'Pedido Finalizado');
     const pending = order(13, 'PENDENTE');
-    const app = makeAppState({ screen: 'orders', orders: [finished, pending], products: [bolo] });
+    const app = makeAppState({ orders: [finished, pending], products: [bolo] });
     const tree = render(<OrdersScreen app={app} />);
 
     expect(texts(tree)).toEqual(
@@ -212,7 +211,7 @@ describe('orders screen renders with an empty AppState', () => {
     buttons[1].props.onPress();
     expect(app.add).toHaveBeenCalledWith(bolo);
 
-    const empty = makeAppState({ screen: 'orders' });
+    const empty = makeAppState();
     const emptyTree = render(<OrdersScreen app={empty} />);
     expect(texts(emptyTree)).toEqual(
       expect.arrayContaining(['Nenhum pedido ainda', 'O que você pedir dos vizinhos aparece aqui.']),
@@ -228,7 +227,7 @@ describe('profile screen renders with an empty AppState', () => {
 
   it('ProfileScreen', () => {
     const conta = account('CONFIRMADO');
-    const app = makeAppState({ screen: 'profile', account: conta });
+    const app = makeAppState({ account: conta });
     const tree = render(<ProfileScreen app={app} account={conta} />);
 
     expect(texts(tree)).toEqual(
@@ -261,7 +260,7 @@ describe('profile screen renders with an empty AppState', () => {
     rowTitled(tree, 'Sair da conta')!.props.onPress();
     expect(app.confirmSignOut).toHaveBeenCalledTimes(1);
 
-    const sindico = makeAppState({ screen: 'profile', account: conta, isSindico: true });
+    const sindico = makeAppState({ account: conta, isSindico: true });
     const sindicoTree = render(<ProfileScreen app={sindico} account={conta} />);
     expect(texts(sindicoTree)).toEqual(
       expect.arrayContaining(['Moradores e convites', 'Confirme quem mora no prédio e distribua o código', 'síndico']),
@@ -276,7 +275,6 @@ describe('seller dashboard screen renders with an empty AppState', () => {
 
   it('SellerDashboardScreen', () => {
     const app = makeAppState({
-      screen: 'sellerDashboard',
       account: conta,
       salesSummary: { totalPedidos: 4, faturamentoTotal: 100 },
       dailyRevenue: 30,
@@ -320,7 +318,7 @@ describe('seller dashboard screen renders with an empty AppState', () => {
       ['Filtrar por data', true],
     ]);
 
-    const empty = render(<SellerDashboardScreen app={makeAppState({ screen: 'sellerDashboard', account: conta })} account={conta} />);
+    const empty = render(<SellerDashboardScreen app={makeAppState({ account: conta })} account={conta} />);
     expect(texts(empty)).toEqual(
       expect.arrayContaining(['Nenhuma venda encontrada', 'As vendas finalizadas da loja aparecem aqui.']),
     );
@@ -340,7 +338,7 @@ describe('review screen renders with an empty AppState', () => {
   };
 
   it('ReviewScreen', () => {
-    const app = makeAppState({ screen: 'review', reviewOrder: order });
+    const app = makeAppState({ reviewOrder: order });
     const tree = render(<ReviewScreen app={app} order={order} />);
 
     expect(texts(tree)).toEqual(
@@ -367,7 +365,7 @@ describe('review screen renders with an empty AppState', () => {
     expect(tree.root.findByType(TextInput).props.placeholder).toBe('Opcional, até 500 caracteres');
 
     // With a score the hint goes away and sending is the app's handler.
-    const scored = makeAppState({ screen: 'review', reviewOrder: order, reviewScore: 4 });
+    const scored = makeAppState({ reviewOrder: order, reviewScore: 4 });
     const scoredTree = render(<ReviewScreen app={scored} order={order} />);
     expect(texts(scoredTree)).not.toContain('Escolha de 1 a 5 estrelas para poder enviar.');
     const send = scoredTree.root.findByType(Button);
@@ -381,7 +379,7 @@ describe('residents screen renders with an empty AppState', () => {
   const sindico: Account = { ...account('CONFIRMADO'), tipo: 'SINDICO' };
 
   it('ResidentsScreen', () => {
-    const app = makeAppState({ screen: 'residents', account: sindico, isSindico: true });
+    const app = makeAppState({ account: sindico, isSindico: true });
     const empty = render(<ResidentsScreen app={app} account={sindico} />);
 
     // No invite, nobody waiting, nobody confirmed: every empty state speaks.
@@ -403,7 +401,6 @@ describe('residents screen renders with an empty AppState', () => {
     const joao = { id: 5, nome: 'Joao Lima', bloco_unidade: 'Bloco B, apto 202', email: 'joao@example.com', tipo_usuario: 'COMPRADOR', status: 'PENDENTE' as const };
     const ana = { id: 6, nome: 'Ana Reis', bloco_unidade: 'Bloco C, apto 303', email: 'ana@example.com', tipo_usuario: 'SINDICO', status: 'CONFIRMADO' as const };
     const full = makeAppState({
-      screen: 'residents',
       account: sindico,
       isSindico: true,
       invite: { id: 1, codigo: 'ABC123', expira_em: '2026-12-01T12:00:00.000Z' },
@@ -443,7 +440,7 @@ describe('seller profile screen renders with an empty AppState', () => {
   const vendedor: Account = { ...account('CONFIRMADO'), tipo: 'VENDEDOR' };
 
   it('SellerProfileScreen', () => {
-    const app = makeAppState({ screen: 'sellerProfile', account: vendedor });
+    const app = makeAppState({ account: vendedor });
     const empty = render(<SellerProfileScreen app={app} account={vendedor} />);
 
     // No rating, no orders, no products: the absent states speak, never a zero.
@@ -483,7 +480,6 @@ describe('seller profile screen renders with an empty AppState', () => {
     };
     const bolo = { id: 7, titulo: 'Bolo de cenoura', descricao: 'Com cobertura', preco: 25, foto_url: null, status: 'ATIVO', condominio_id: 1 };
     const full = makeAppState({
-      screen: 'sellerProfile',
       account: vendedor,
       sellerRating: { media: 4.5, totalAvaliacoes: 2 },
       sellerOrders: [pedido],
@@ -529,7 +525,7 @@ describe('home screen renders with an empty AppState', () => {
   const joao = { id: 3, name: 'Loja do Joao', unit: 'Bloco B, apto 202', items: 1, rating: null, reviews: 0 };
 
   it('HomeScreen', () => {
-    const app = makeAppState({ screen: 'home', filteredStores: [marta, joao] });
+    const app = makeAppState({ filteredStores: [marta, joao] });
     const tree = render(<HomeScreen app={app} />);
 
     expect(tree.root.findByType(TextInput).props.placeholder).toBe('Buscar loja ou prato');
@@ -545,18 +541,18 @@ describe('home screen renders with an empty AppState', () => {
     tree.root.findByType(TextInput).props.onChangeText('bolo');
     expect(app.setSearch).toHaveBeenCalledWith('bolo');
 
-    const one = render(<HomeScreen app={makeAppState({ screen: 'home', filteredStores: [marta] })} />);
+    const one = render(<HomeScreen app={makeAppState({ filteredStores: [marta] })} />);
     expect(texts(one)).toContain('1 loja no seu condomínio');
 
     // No store, no search: the empty state invites; nothing is counted.
-    const empty = render(<HomeScreen app={makeAppState({ screen: 'home' })} />);
+    const empty = render(<HomeScreen app={makeAppState()} />);
     expect(texts(empty)).toEqual(
       expect.arrayContaining(['Nenhuma loja por aqui ainda', 'Quando um vizinho publicar o primeiro produto, a loja dele aparece aqui.']),
     );
     expect(texts(empty).some((line) => line.includes('no seu condomínio'))).toBe(false);
 
     // A search with no match offers the way out.
-    const miss = makeAppState({ screen: 'home', search: 'xyz' });
+    const miss = makeAppState({ search: 'xyz' });
     const missTree = render(<HomeScreen app={miss} />);
     expect(texts(missTree)).toEqual(
       expect.arrayContaining(['Nenhuma loja com esse nome', 'Procure pelo nome do vizinho ou de um prato do cardápio dele.']),
@@ -565,7 +561,7 @@ describe('home screen renders with an empty AppState', () => {
     clear.props.onPress();
     expect(miss.setSearch).toHaveBeenCalledWith('');
 
-    const found = render(<HomeScreen app={makeAppState({ screen: 'home', search: 'marta', filteredStores: [marta] })} />);
+    const found = render(<HomeScreen app={makeAppState({ search: 'marta', filteredStores: [marta] })} />);
     expect(texts(found)).toContain('1 loja encontrada');
   });
 });
@@ -577,7 +573,7 @@ describe('store screen renders with an empty AppState', () => {
   const noop = () => undefined;
 
   it('StoreScreen', () => {
-    const app = makeAppState({ screen: 'store', selectedStore: marta, storeMenu: [bolo, cafe] });
+    const app = makeAppState({ selectedStore: marta, storeMenu: [bolo, cafe] });
     const onPickItem = jest.fn();
     const onOpenCart = jest.fn();
     const tree = render(<StoreScreen app={app} store={marta} onPickItem={onPickItem} onOpenCart={onOpenCart} />);
@@ -608,19 +604,19 @@ describe('store screen renders with an empty AppState', () => {
     expect(texts(tree).some((line) => line.startsWith('Ver carrinho'))).toBe(false);
 
     // With items in the cart the bar appears, counts them, and opens the cart.
-    const filled = makeAppState({ screen: 'store', selectedStore: marta, storeMenu: [bolo], cart: [bolo, cafe] });
+    const filled = makeAppState({ selectedStore: marta, storeMenu: [bolo], cart: [bolo, cafe] });
     const filledTree = render(<StoreScreen app={filled} store={marta} onPickItem={noop} onOpenCart={onOpenCart} />);
     const bar = filledTree.root.findByType(Button);
     expect(bar.props.title).toBe('Ver carrinho · 2 itens');
     bar.props.onPress();
     expect(onOpenCart).toHaveBeenCalledTimes(1);
 
-    const single = makeAppState({ screen: 'store', selectedStore: marta, cart: [bolo] });
+    const single = makeAppState({ selectedStore: marta, cart: [bolo] });
     const singleTree = render(<StoreScreen app={single} store={marta} onPickItem={noop} onOpenCart={noop} />);
     expect(singleTree.root.findAllByType(Button).map((b) => b.props.title)).toContain('Ver carrinho · 1 item');
 
     // A store with nothing on the menu sends the person back to the showcase.
-    const empty = makeAppState({ screen: 'store', selectedStore: marta });
+    const empty = makeAppState({ selectedStore: marta });
     const emptyTree = render(<StoreScreen app={empty} store={marta} onPickItem={noop} onOpenCart={noop} />);
     expect(texts(emptyTree)).toEqual(
       expect.arrayContaining(['Essa loja não tem itens no ar', 'Volte à vitrine e escolha outro vizinho.']),

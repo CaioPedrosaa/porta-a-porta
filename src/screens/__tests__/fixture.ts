@@ -3,7 +3,8 @@ import type { AppState } from '../../data/useAppState';
 // A complete AppState, on purpose: when useAppState grows or loses a key, this
 // file stops compiling, so the screen tests cannot drift from the real shape.
 // Defaults are the "nothing loaded yet" state: functions are jest.fn(), lists
-// are empty, text is '', and the user is on the login screen with no account.
+// are empty, text is '', and there is no account. Which screen is on top is
+// not in here any more: it belongs to the navigator.
 export function makeAppState(overrides: Partial<AppState> = {}): AppState {
   const base: AppState = {
     booting: false,
@@ -11,7 +12,6 @@ export function makeAppState(overrides: Partial<AppState> = {}): AppState {
     isSindico: false,
     currentUserId: null,
 
-    screen: 'login',
     setScreen: jest.fn(),
     search: '',
     setSearch: jest.fn(),

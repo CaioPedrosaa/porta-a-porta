@@ -39,13 +39,13 @@ import {
   type Session,
 } from '../database/session';
 import { initializeDatabase, seedDatabase } from '../database/setup';
+import { navigateToScreen } from '../navigation/routes';
 
 import type {
   Chat,
   ChatMessage,
   Order,
   Product,
-  Screen,
   SellerProduct,
   Store,
 } from './types';
@@ -93,7 +93,12 @@ function asProduct(
 export function useAppState() {
   const [booting, setBooting] = useState(true);
   const [account, setAccount] = useState<Account | null>(null);
-  const [screen, setScreen] = useState<Screen>('login');
+
+  // Which screen is on top is not state here any more: the navigator owns it,
+  // and a copy kept beside it would go stale the moment somebody swiped back.
+  // The verb stays the same -- the handlers below and the screens still say
+  // `setScreen('store')` -- and what answers is the navigation container.
+  const setScreen = navigateToScreen;
 
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<Product[]>([]);
@@ -295,13 +300,14 @@ export function useAppState() {
 
   // Everything a confirmed resident sees on arrival. Someone still waiting for
   // the manager loads nothing: they have no building to read yet.
+  //
+  // Nothing here navigates. Which tree exists -- the authentication stack, the
+  // waiting screen or the tabs -- is read off the account, so setting it is
+  // what moves the person; a `navigate` on top of that would race the mount.
   async function enter(conta: Account) {
     setAccount(conta);
 
-    if (conta.status !== 'CONFIRMADO') {
-      setScreen('pending');
-      return;
-    }
+    if (conta.status !== 'CONFIRMADO') return;
 
     try {
       await loadShowcase(conta.session);
@@ -310,8 +316,6 @@ export function useAppState() {
     } catch (error) {
       report('Erro', error, 'Não foi possível carregar o condomínio.');
     }
-
-    setScreen('home');
   }
 
   useEffect(() => {
@@ -322,10 +326,10 @@ export function useAppState() {
 
         const conta = await loadSession();
 
+        // No account means the authentication stack, which is what the tree
+        // renders while `account` is null: there is nothing to navigate to.
         if (conta) {
           await enter(conta);
-        } else {
-          setScreen('login');
         }
       } catch (error) {
         console.error('Erro ao iniciar o banco:', error);
@@ -483,7 +487,8 @@ export function useAppState() {
     setLoginEmail('');
     setLoginPassword('');
     setLoginError(null);
-    setScreen('login');
+    // Clearing the account is what brings the login screen back, and it also
+    // unmounts the tabs, so no stack keeps the last resident's screens.
   }
 
   function confirmSignOut() {
@@ -862,7 +867,7 @@ export function useAppState() {
 
   return {
     booting, account, isSindico, currentUserId,
-    screen, setScreen, search, setSearch, cart, orders, sellerOrders,
+    setScreen, search, setSearch, cart, orders, sellerOrders,
     message, setMessage, products, activeSellerProducts,
     stores, filteredStores, selectedStore, storeMenu, storeLoading,
     openStore, closeStore,
