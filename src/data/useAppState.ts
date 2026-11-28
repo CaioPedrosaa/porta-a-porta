@@ -216,6 +216,7 @@ export function useAppState() {
         id: loja.vendedor_id,
         name: `Loja de ${loja.nome_vendedor}`,
         unit: loja.bloco_unidade,
+        photo: loja.foto_url,
         items: loja.total_itens,
         rating: loja.media,
         reviews: loja.total_avaliacoes,

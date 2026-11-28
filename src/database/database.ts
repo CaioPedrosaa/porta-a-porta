@@ -54,6 +54,7 @@ export async function getStores(session: Session) {
     vendedor_id: number;
     nome_vendedor: string;
     bloco_unidade: string;
+    foto_url: string | null;
     total_itens: number;
     media: number | null;
     total_avaliacoes: number;
@@ -62,6 +63,7 @@ export async function getStores(session: Session) {
        usuario.id AS vendedor_id,
        usuario.nome AS nome_vendedor,
        usuario.bloco_unidade,
+       usuario.foto_url,
        (SELECT COUNT(*)
           FROM produto
          WHERE produto.vendedor_id = usuario.id

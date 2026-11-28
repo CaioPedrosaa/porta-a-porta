@@ -20,6 +20,8 @@ export type Store = {
   id: number;
   name: string;
   unit: string;
+  /** A key for src/images/catalog.ts, or null when the store has no photo. */
+  photo: string | null;
   items: number;
   rating: number | null;
   reviews: number;
