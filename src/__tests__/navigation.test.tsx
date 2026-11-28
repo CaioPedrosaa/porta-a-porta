@@ -294,6 +294,24 @@ describe('the profile rows open the seller screens', () => {
   });
 });
 
+// Moved here from `appBack.test.tsx`, which existed to assert the `back` map
+// the navigator replaced. The profile is the only door to the dashboard, so
+// leaving it lands on the profile -- and leaving reloads nothing, because the
+// loads belong to the row that opens it.
+describe('leaving the dashboard', () => {
+  it('lands on the profile and reloads nothing', () => {
+    const app = resident();
+    const rendered = mount(app);
+
+    go('sellerDashboard');
+    pressBack(rendered);
+
+    expect(navigationRef.getCurrentRoute()?.name).toBe('Profile');
+    expect(app.loadSellerOrders).not.toHaveBeenCalled();
+    expect(app.loadSellerProducts).not.toHaveBeenCalled();
+  });
+});
+
 describe('the back titles of the stacked screens', () => {
   const cases: [RoutableScreen, string][] = [
     ['store', 'Lojas da vizinhança'],
