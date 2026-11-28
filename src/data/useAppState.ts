@@ -810,11 +810,6 @@ export function useAppState() {
 
   // ── Conversas ─────────────────────────────────────────────────────────────
 
-  function openChats() {
-    navigateToScreen('chat');
-    void loadChats();
-  }
-
   async function openSellerConversation(pedido: {
     id: number;
     nome_comprador: string;
@@ -888,7 +883,7 @@ export function useAppState() {
     pendingResidents, confirmedResidents, invite, openResidents,
     decideResident, renewInvite,
     loadSellerOrders, loadSellerProducts, saveSellerProduct,
-    handleDeactivateSellerProduct, openReview, submitReview, loadChats, openChats,
+    handleDeactivateSellerProduct, openReview, submitReview, loadChats,
     openSellerConversation, loadConversation, loadSellerSummary,
     add, checkout, advance, handleSendMessage,
   };

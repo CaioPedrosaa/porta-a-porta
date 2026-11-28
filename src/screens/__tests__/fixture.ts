@@ -104,7 +104,6 @@ export function makeAppState(overrides: Partial<AppState> = {}): AppState {
     openReview: jest.fn(),
     submitReview: jest.fn(),
     loadChats: jest.fn(),
-    openChats: jest.fn(),
     openSellerConversation: jest.fn(),
     loadConversation: jest.fn(),
     loadSellerSummary: jest.fn(),
