@@ -91,6 +91,18 @@ export const type: Record<TypeRole, TextStyle> = {
   lbl: { fontFamily: BODY[400], fontSize: 15, lineHeight: 20 },
 };
 
+// A barra do app, e onde o título dela comeca. A barra centra um bloco de
+// duas linhas (nome da marca + linha de apoio), então o topo desse bloco fica
+// a `titleTop` da área segura. Uma aba que não tem barra -- Pedidos,
+// Mensagens, Perfil -- põe o mesmo valor acima do próprio conteúdo, e as
+// quatro abas passam a começar na mesma altura (DESIGN.md 12.1). Calculado e
+// não digitado: mexer na altura da barra ou na escala tipográfica reposiciona
+// as três telas junto.
+export const appBarHeight = 64;
+
+export const titleTop =
+  (appBarHeight - ((type.store.lineHeight ?? 0) + (type.meta.lineHeight ?? 0))) / 2;
+
 // 150-250 ms on most transitions; motion communicates state and nothing else
 // (DESIGN.md section 8).
 export const motion = { fast: 150, base: 200, slow: 250 } as const;

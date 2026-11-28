@@ -33,7 +33,7 @@ import {
   statusOf,
 } from '..';
 import { brand } from '../../theme/brand';
-import { indent } from '../../theme';
+import { appBarHeight, indent, titleTop, typeScale } from '../../theme';
 
 const asDark = () => (useColorScheme as jest.Mock).mockReturnValue('dark');
 const asLight = () => (useColorScheme as jest.Mock).mockReturnValue('light');
@@ -247,5 +247,21 @@ describe('Componentes compartilhados', () => {
     const back = render(<AppBar back={{ title: 'Avaliar pedido', onPress: () => {} }} cart={null} />);
     expect(back.root.findAllByProps({ accessibilityLabel: 'Voltar' }).length).toBeGreaterThan(0);
     expect(back.root.findAllByProps({ accessibilityLabel: 'Abrir o carrinho, vazio' })).toHaveLength(0);
+  });
+  // As abas sem barra põem `titleTop` acima do conteúdo para começar na mesma
+  // altura da Vitrine, que tem barra. O valor sai da geometria da própria
+  // barra -- se um dos dois lados mudar sozinho, as telas desalinham.
+  it('11. titleTop e o recuo do titulo dentro da barra', () => {
+    const bloco = (typeScale.store.lineHeight ?? 0) + (typeScale.meta.lineHeight ?? 0);
+
+    expect(titleTop).toBe((appBarHeight - bloco) / 2);
+    expect(titleTop).toBeGreaterThan(0);
+
+    const bar = render(<AppBar back={null} cart={null} />);
+    const alturas = styles(bar.root)
+      .map((style) => style.height)
+      .filter((altura) => typeof altura === 'number');
+
+    expect(alturas).toContain(appBarHeight);
   });
 });

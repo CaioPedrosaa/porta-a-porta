@@ -4,14 +4,14 @@ import { ScrollView, View } from 'react-native';
 import { Avatar, Button, EmptyState, List, ListRow, Price, StatusPill, statusOf, Text } from '../components';
 import type { AppState } from '../data/useAppState';
 import { dateTime } from '../lib/format';
-import { spacing } from '../theme';
+import { spacing, titleTop } from '../theme';
 import { resolveImage } from '../images/catalog';
 
 export function OrdersScreen({app, onShowcase}:{app:AppState; onShowcase:()=>void}){
  const {orders, products, openReview, openOrderDetail, add} = app;
 
  return (
-  <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
+  <ScrollView contentContainerStyle={{paddingTop:titleTop,paddingBottom:spacing.xxl}}>
    <Text role="screen" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.lg}}>
     Meus pedidos
    </Text>

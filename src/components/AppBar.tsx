@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import { radius, spacing, touchTarget, useTheme, weight } from '../theme';
+import { appBarHeight, radius, spacing, touchTarget, useTheme, weight } from '../theme';
 import { Text } from './Text';
 
 // The app's only header. On a tab's root it says where you are; on any screen
@@ -23,7 +23,7 @@ export function AppBar({
  const t = useTheme();
 
  return (
-  <View style={{height:64,paddingHorizontal:back?spacing.sm:spacing.lg,flexDirection:'row',alignItems:'center',gap:spacing.xs}}>
+  <View style={{height:appBarHeight,paddingHorizontal:back?spacing.sm:spacing.lg,flexDirection:'row',alignItems:'center',gap:spacing.xs}}>
    {back
     ? <>
        <Pressable

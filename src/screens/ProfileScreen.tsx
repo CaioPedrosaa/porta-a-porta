@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { Avatar, Button, List, ListRow, RoleBadge, Text } from '../components';
 import type { AppState } from '../data/useAppState';
 import type { Account } from '../database/session';
-import { spacing } from '../theme';
+import { spacing, titleTop } from '../theme';
 
 // Where each row goes comes in as a callback: the screen says what the row
 // means, and the navigator alone knows the route names.
@@ -24,7 +24,7 @@ export function ProfileScreen({app, account, onSellerProfile, onSellerDashboard}
  // o fim da área visível, e com muito ele continua sendo a última coisa da
  // rolagem.
  return (
-  <ScrollView contentContainerStyle={{flexGrow:1,paddingBottom:spacing.xxl}}>
+  <ScrollView contentContainerStyle={{flexGrow:1,paddingTop:titleTop,paddingBottom:spacing.xxl}}>
    <View style={{alignItems:'center',gap:spacing.xs,paddingHorizontal:spacing.lg,paddingBottom:spacing.lg}}>
     <Avatar size="hero" icon="person"/>
     <Text role="screen" style={{marginTop:spacing.sm}}>Meu perfil</Text>

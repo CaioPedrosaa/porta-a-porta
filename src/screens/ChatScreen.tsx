@@ -3,13 +3,13 @@ import { ScrollView } from 'react-native';
 
 import { Avatar, EmptyState, List, ListRow, Text } from '../components';
 import type { AppState } from '../data/useAppState';
-import { spacing } from '../theme';
+import { spacing, titleTop } from '../theme';
 
 export function ChatScreen({app}:{app:AppState}){
  const {chats, loadConversation} = app;
 
  return (
-  <ScrollView contentContainerStyle={{paddingBottom:spacing.xxl}}>
+  <ScrollView contentContainerStyle={{paddingTop:titleTop,paddingBottom:spacing.xxl}}>
    <Text role="screen" style={{paddingHorizontal:spacing.lg,marginBottom:spacing.sm}}>
     Mensagens
    </Text>
